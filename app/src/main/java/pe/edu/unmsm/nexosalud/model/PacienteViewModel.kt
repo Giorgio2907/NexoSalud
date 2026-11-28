@@ -33,10 +33,10 @@ class PacienteViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.registrar(codigo)
-                _mensaje.value = MensajeUi("Paciente registrado.", esError = false)
+                _mensaje.value = MensajeUi("Paciente registrado", esError = false)
                 alExito()
             } catch (e: IllegalArgumentException) {
-                _mensaje.value = MensajeUi(e.message ?: "Dato inválido.", esError = true)
+                _mensaje.value = MensajeUi(e.message ?: "Dato inválido", esError = true)
             }
         }
     }

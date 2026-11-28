@@ -30,6 +30,16 @@ import pe.edu.unmsm.nexosalud.model.DiagnosticoViewModel
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import pe.edu.unmsm.nexosalud.ui.screens.pacientes.DetallePacienteScreen
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
+import androidx.compose.foundation.layout.PaddingValues
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,14 +56,36 @@ fun AppNavigation(
         Routes.Detalle.ruta -> Routes.Detalle.titulo
         else -> Routes.Pacientes.titulo
     }
+    val esquema = MaterialTheme.colorScheme
+    val (fondoSeccion, textoSeccion) = when (rutaActual) {
+        Routes.Catalogo.ruta -> esquema.secondaryContainer to esquema.onSecondaryContainer
+        else -> esquema.primaryContainer to esquema.onPrimaryContainer
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("NEXO SALUD · $titulo") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "NEXO SALUD",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Etiqueta(
+                            texto = titulo,
+                            fondo = fondoSeccion,
+                            contenido = textoSeccion,
+                            estilo = MaterialTheme.typography.titleMedium,
+                            relleno = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
                 )
             )
         },
@@ -114,7 +146,12 @@ private fun BottomBar(navController: NavController, rutaActual: String?) {
                     }
                 },
                 icon = { Icon(item.icono, contentDescription = item.ruta.titulo) },
-                label = { Text(item.ruta.titulo) }
+                label = { Text(item.ruta.titulo) },
+                colors = NavigationBarItemDefaults.colors(
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.primary
+                )
             )
         }
     }

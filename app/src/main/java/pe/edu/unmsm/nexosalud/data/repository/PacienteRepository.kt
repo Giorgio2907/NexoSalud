@@ -22,10 +22,10 @@ class PacienteRepository @Inject constructor(private val dao: PacienteDao) {
         val limpio = codigo.trim().uppercase()
 
         require(limpio.matches(Regex("^[A-Z0-9-]{4,20}$"))) {
-            "El código debe tener de 4 a 20 caracteres: letras, números o guion."
+            "El código debe tener de 4 a 20 caracteres: letras, números o guion"
         }
         require(dao.buscarPorCodigo(limpio) == null) {
-            "Ya existe un paciente con ese código."
+            "Ya existe un paciente con ese código"
         }
 
         return dao.insertar(

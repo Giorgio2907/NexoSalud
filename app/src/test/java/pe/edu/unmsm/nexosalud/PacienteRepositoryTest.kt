@@ -79,7 +79,7 @@ class PacienteRepositoryTest {
 
         val error = errorDe { repository.registrar("pac-0300") }
 
-        assertEquals("Ya existe un paciente con ese código.", error)
+        assertEquals("Ya existe un paciente con ese código", error)
         assertEquals(1, repository.listar().first().size)
     }
 
