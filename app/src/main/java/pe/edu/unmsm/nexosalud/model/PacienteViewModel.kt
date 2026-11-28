@@ -11,6 +11,8 @@ import kotlinx.coroutines.launch
 import pe.edu.unmsm.nexosalud.data.repository.PacienteRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
 
 data class MensajeUi(val texto: String, val esError: Boolean)
 
@@ -38,6 +40,8 @@ class PacienteViewModel @Inject constructor(
             }
         }
     }
+
+    fun listarPorId(id: Int): Flow<List<PacienteEntity>> = repository.listarPorId(id)
 
     fun mensajeMostrado() {
         _mensaje.value = null

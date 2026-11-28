@@ -27,6 +27,9 @@ import pe.edu.unmsm.nexosalud.model.PacienteViewModel
 import pe.edu.unmsm.nexosalud.ui.screens.catalogo.CatalogoScreen
 import pe.edu.unmsm.nexosalud.ui.screens.pacientes.PacientesScreen
 import pe.edu.unmsm.nexosalud.model.DiagnosticoViewModel
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import pe.edu.unmsm.nexosalud.ui.screens.pacientes.DetallePacienteScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +43,7 @@ fun AppNavigation(
 
     val titulo = when (rutaActual) {
         Routes.Catalogo.ruta -> Routes.Catalogo.titulo
+        Routes.Detalle.ruta -> Routes.Detalle.titulo
         else -> Routes.Pacientes.titulo
     }
 
@@ -60,8 +64,28 @@ fun AppNavigation(
             startDestination = Routes.Pacientes.ruta,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(Routes.Pacientes.ruta) { PacientesScreen(pacienteViewModel) }
+            composable(Routes.Pacientes.ruta) {
+                PacientesScreen(
+                    viewModel = pacienteViewModel,
+                    onAbrirDetalle = { id ->
+                        navController.navigate(Routes.Detalle.crearRuta(id))
+                    }
+                )
+            }
             composable(Routes.Catalogo.ruta) { CatalogoScreen(diagnosticoViewModel) }
+            composable(
+                route = Routes.Detalle.ruta,
+                arguments = listOf(
+                    navArgument("idPaciente") { type = NavType.IntType }
+                )
+            ) { backStackEntry ->
+                val idPaciente = backStackEntry.arguments?.getInt("idPaciente") ?: 0
+                DetallePacienteScreen(
+                    idPaciente = idPaciente,
+                    viewModel = pacienteViewModel,
+                    onVolver = { navController.popBackStack() }
+                )
+            }
         }
     }
 }
@@ -78,7 +102,8 @@ private fun BottomBar(navController: NavController, rutaActual: String?) {
     NavigationBar {
         items.forEach { item ->
             NavigationBarItem(
-                selected = rutaActual == item.ruta.ruta,
+                selected = rutaActual == item.ruta.ruta ||
+                        (item.ruta == Routes.Pacientes && rutaActual == Routes.Detalle.ruta),
                 onClick = {
                     navController.navigate(item.ruta.ruta) {
                         popUpTo(navController.graph.findStartDestination().id) {

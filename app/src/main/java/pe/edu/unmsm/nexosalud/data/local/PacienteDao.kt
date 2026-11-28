@@ -16,4 +16,7 @@ interface PacienteDao {
 
     @Query("SELECT * FROM paciente WHERE codigoAnonimo = :codigo")
     suspend fun buscarPorCodigo(codigo: String): PacienteEntity?
+
+    @Query("SELECT * FROM paciente WHERE id = :id")
+    fun listarPorId(id: Int): Flow<List<PacienteEntity>>
 }

@@ -6,9 +6,16 @@ import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+import android.util.Log
+import kotlinx.coroutines.flow.catch
 
 class PacienteRepository @Inject constructor(private val dao: PacienteDao) {
 
+    fun listarPorId(id: Int): Flow<List<PacienteEntity>> =
+        dao.listarPorId(id).catch { e ->
+            Log.e("ROOM", "Error al listar paciente", e)
+            emit(emptyList())
+        }
     fun listar(): Flow<List<PacienteEntity>> = dao.listar()
 
     suspend fun registrar(codigo: String): Long {

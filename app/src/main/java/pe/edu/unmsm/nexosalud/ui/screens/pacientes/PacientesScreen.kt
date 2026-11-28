@@ -31,9 +31,11 @@ import androidx.compose.ui.unit.dp
 import pe.edu.unmsm.nexosalud.model.PacienteViewModel
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 
 @Composable
-fun PacientesScreen(viewModel: PacienteViewModel) {
+fun PacientesScreen(viewModel: PacienteViewModel, onAbrirDetalle: (Int) -> Unit) {
     val pacientes by viewModel.pacientes.collectAsState()
     val mensaje by viewModel.mensaje.collectAsState()
 
@@ -112,9 +114,16 @@ fun PacientesScreen(viewModel: PacienteViewModel) {
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(filtrados, key = { it.id }) { paciente ->
                 ListItem(
+                    modifier = Modifier.clickable { onAbrirDetalle(paciente.id) },
                     headlineContent = { Text(paciente.codigoAnonimo) },
                     supportingContent = {
                         Text("Registrado: ${fechaLegible(paciente.fechaRegistro)}")
+                    },
+                    trailingContent = {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Ver detalle"
+                        )
                     }
                 )
                 HorizontalDivider()
@@ -123,7 +132,7 @@ fun PacientesScreen(viewModel: PacienteViewModel) {
     }
 }
 
-private fun fechaLegible(iso: String): String =
+fun fechaLegible(iso: String): String =
     try {
         LocalDateTime.parse(iso).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
     } catch (e: Exception) {
