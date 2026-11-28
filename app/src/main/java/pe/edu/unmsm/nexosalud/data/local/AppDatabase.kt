@@ -7,9 +7,13 @@ import androidx.room.RoomDatabase
     entities = [
         EstablecimientoEntity::class,
         PacienteEntity::class,
-        DiagnosticoCie10Entity::class
+        DiagnosticoCie10Entity::class,
+        UsuarioEntity::class,
+        ResumenClinicoEntity::class,
+        ItemClinicoEntity::class,
+        ReferenciaEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

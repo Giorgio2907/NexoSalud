@@ -20,7 +20,11 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "nexosalud.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, "nexosalud.db")
+            // SOLO DESARROLLO: borra y recrea la base si cambia el esquema.
+            // En el Sprint 3 pasamos a migraciones reales.
+            .fallbackToDestructiveMigration(true)
+            .build()
 
     @Provides
     fun providePacienteDao(db: AppDatabase): PacienteDao = db.pacienteDao()

@@ -11,12 +11,12 @@ interface PacienteDao {
     @Insert
     suspend fun insertar(paciente: PacienteEntity): Long
 
-    @Query("SELECT * FROM paciente ORDER BY id DESC")
+    @Query("SELECT * FROM paciente ORDER BY id_paciente DESC")
     fun listar(): Flow<List<PacienteEntity>>
 
-    @Query("SELECT * FROM paciente WHERE codigoAnonimo = :codigo")
+    @Query("SELECT * FROM paciente WHERE codigo_anonimizado = :codigo")
     suspend fun buscarPorCodigo(codigo: String): PacienteEntity?
 
-    @Query("SELECT * FROM paciente WHERE id = :id")
+    @Query("SELECT * FROM paciente WHERE id_paciente = :id")
     fun listarPorId(id: Int): Flow<List<PacienteEntity>>
 }
