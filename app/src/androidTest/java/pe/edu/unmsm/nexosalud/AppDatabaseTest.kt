@@ -21,6 +21,13 @@ import pe.edu.unmsm.nexosalud.data.local.AppDatabase
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Entity
 import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
 import pe.edu.unmsm.nexosalud.data.seed.Sembrador
+import pe.edu.unmsm.nexosalud.data.local.EstablecimientoEntity
+import pe.edu.unmsm.nexosalud.data.local.ItemClinicoEntity
+import pe.edu.unmsm.nexosalud.data.local.ResumenClinicoEntity
+import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
+import pe.edu.unmsm.nexosalud.data.local.TipoItem
+import pe.edu.unmsm.nexosalud.data.local.EstadoReferencia
+import pe.edu.unmsm.nexosalud.data.local.ReferenciaEntity
 
 @RunWith(AndroidJUnit4::class)
 class AppDatabaseTest {
@@ -123,5 +130,154 @@ class AppDatabaseTest {
         assertEquals(2, db.establecimientoDao().contar())
         assertEquals(5, db.pacienteDao().listar().first().size)
         assertEquals(30, db.diagnosticoCie10Dao().contar())
+        assertEquals(2, db.usuarioDao().contar())
+    }
+    private suspend fun prepararBaseClinica(): Pair<Int, Int> {
+        val idEstablecimiento = db.establecimientoDao().insertar(
+            EstablecimientoEntity(nombre = "CMI", tipo = TipoEstablecimiento.CMI)
+        ).toInt()
+        val idPaciente = db.pacienteDao().insertar(
+            PacienteEntity(codigoAnonimo = "PAC-0001", fechaRegistro = "2026-11-27T08:00:00")
+        ).toInt()
+        db.diagnosticoCie10Dao().insertarTodos(
+            listOf(DiagnosticoCie10Entity(codigo = "I10", descripcion = "Hipertensión esencial"))
+        )
+        return idPaciente to idEstablecimiento
+    }
+
+    @Test
+    fun guardaUnResumenCompletoYLoLeeConSusItems() = runBlocking {
+        val (idPaciente, idEstablecimiento) = prepararBaseClinica()
+        val dao = db.resumenClinicoDao()
+
+        dao.guardarCompleto(
+            ResumenClinicoEntity(
+                idPaciente = idPaciente,
+                idEstablecimientoOrigen = idEstablecimiento,
+                fechaGeneracion = "2026-11-27T09:00:00"
+            ),
+            listOf(
+                ItemClinicoEntity(
+                    idResumen = 0, codigoCie10 = "I10", tipo = TipoItem.DIAGNOSTICO,
+                    descripcion = "Hipertensión esencial", fechaRegistro = "2026-11-27T09:00:00"
+                ),
+                ItemClinicoEntity(
+                    idResumen = 0, tipo = TipoItem.ALERGIA,
+                    descripcion = "Penicilina", fechaRegistro = "2026-11-27T09:00:00"
+                )
+            )
+        )
+
+        val lista = dao.listarConItems(idPaciente).first()
+        assertEquals(1, lista.size)
+        assertEquals(2, lista[0].items.size)
+    }
+
+    @Test
+    fun siUnItemFallaLaTransaccionNoDejaNingunResumen() = runBlocking {
+        val (idPaciente, idEstablecimiento) = prepararBaseClinica()
+        val dao = db.resumenClinicoDao()
+
+        try {
+            dao.guardarCompleto(
+                ResumenClinicoEntity(
+                    idPaciente = idPaciente,
+                    idEstablecimientoOrigen = idEstablecimiento,
+                    fechaGeneracion = "2026-11-27T09:00:00"
+                ),
+                listOf(
+                    ItemClinicoEntity(
+                        idResumen = 0, codigoCie10 = "ZZZ", tipo = TipoItem.DIAGNOSTICO,
+                        descripcion = "No existe en el catálogo", fechaRegistro = "2026-11-27T09:00:00"
+                    )
+                )
+            )
+            fail("La base debió rechazar un código CIE-10 inexistente")
+        } catch (e: SQLiteConstraintException) {
+            // Esperado: la clave foránea a diagnostico_cie10 hace su trabajo
+        }
+
+        assertTrue(dao.listarConItems(idPaciente).first().isEmpty())
+    }
+    private suspend fun prepararReferencias(): Triple<Int, Int, Int> {
+        val cmi = db.establecimientoDao().insertar(
+            EstablecimientoEntity(nombre = "CMI", tipo = TipoEstablecimiento.CMI)
+        ).toInt()
+        val hospital = db.establecimientoDao().insertar(
+            EstablecimientoEntity(nombre = "Hospital", tipo = TipoEstablecimiento.HOSPITAL)
+        ).toInt()
+        val paciente = db.pacienteDao().insertar(
+            PacienteEntity(codigoAnonimo = "PAC-0001", fechaRegistro = "2026-11-27T08:00:00")
+        ).toInt()
+        return Triple(paciente, cmi, hospital)
+    }
+
+    @Test
+    fun listaLasReferenciasDelMasNuevoAlMasAntiguo() = runBlocking {
+        val (paciente, cmi, hospital) = prepararReferencias()
+        val dao = db.referenciaDao()
+        dao.insertar(
+            ReferenciaEntity(
+                idPaciente = paciente, idEstablecimientoOrigen = cmi,
+                idEstablecimientoDestino = hospital,
+                especialidadSolicitada = "Cardiología", fecha = "2026-11-27T10:00:00"
+            )
+        )
+        dao.insertar(
+            ReferenciaEntity(
+                idPaciente = paciente, idEstablecimientoOrigen = cmi,
+                idEstablecimientoDestino = hospital,
+                especialidadSolicitada = "Neurología", fecha = "2026-11-27T10:05:00"
+            )
+        )
+
+        val lista = dao.listarPorPaciente(paciente).first()
+
+        assertEquals("Neurología", lista[0].especialidadSolicitada)
+        assertEquals("Cardiología", lista[1].especialidadSolicitada)
+        assertEquals(EstadoReferencia.REGISTRADA, lista[0].estado)
+    }
+
+    @Test
+    fun contarActivasIgnoraLasReferenciasCerradas() = runBlocking {
+        val (paciente, cmi, hospital) = prepararReferencias()
+        val dao = db.referenciaDao()
+        dao.insertar(
+            ReferenciaEntity(
+                idPaciente = paciente, idEstablecimientoOrigen = cmi,
+                idEstablecimientoDestino = hospital,
+                especialidadSolicitada = "Cardiología", fecha = "2026-11-27T10:00:00",
+                estado = EstadoReferencia.CERRADA
+            )
+        )
+        dao.insertar(
+            ReferenciaEntity(
+                idPaciente = paciente, idEstablecimientoOrigen = cmi,
+                idEstablecimientoDestino = hospital,
+                especialidadSolicitada = "Cardiología", fecha = "2026-11-27T11:00:00"
+            )
+        )
+
+        val activas = dao.contarActivas(paciente, hospital, "Cardiología", EstadoReferencia.CERRADA)
+
+        assertEquals(1, activas)
+    }
+
+    @Test
+    fun laBaseRechazaUnaReferenciaConDestinoInexistente() = runBlocking {
+        val (paciente, cmi, _) = prepararReferencias()
+
+        try {
+            db.referenciaDao().insertar(
+                ReferenciaEntity(
+                    idPaciente = paciente, idEstablecimientoOrigen = cmi,
+                    idEstablecimientoDestino = 999,
+                    especialidadSolicitada = "Cardiología", fecha = "2026-11-27T10:00:00"
+                )
+            )
+            fail("La base debió rechazar un destino que no existe")
+        } catch (e: SQLiteConstraintException) {
+            // Esperado: la clave foránea a establecimiento hace su trabajo
+        }
     }
 }

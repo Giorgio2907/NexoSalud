@@ -24,4 +24,7 @@ class FakePacienteDao : PacienteDao {
 
     override fun listarPorId(id: Int): Flow<List<PacienteEntity>> =
         datos.map { lista -> lista.filter { it.id == id } }
+
+    override suspend fun buscarPorId(id: Int): PacienteEntity? =
+        datos.value.firstOrNull { it.id == id }
 }

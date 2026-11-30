@@ -28,7 +28,10 @@ import androidx.compose.ui.unit.dp
 import pe.edu.unmsm.nexosalud.ui.theme.nexo
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.TextStyle
-
+import pe.edu.unmsm.nexosalud.data.local.TipoItem
+import pe.edu.unmsm.nexosalud.data.local.nombreTipoItem
+import pe.edu.unmsm.nexosalud.data.local.EstadoReferencia
+import pe.edu.unmsm.nexosalud.data.local.nombreEstadoReferencia
 enum class TipoAviso { EXITO, ERROR, ALERTA, INFO }
 
 @Composable
@@ -99,4 +102,33 @@ fun EstadoVacio(icono: ImageVector, texto: String, modifier: Modifier = Modifier
             textAlign = TextAlign.Center
         )
     }
+}
+
+@Composable
+fun EtiquetaTipoItem(tipo: String, modifier: Modifier = Modifier) {
+    val esquema = MaterialTheme.colorScheme
+    val (fondo, contenido) = when (tipo) {
+        TipoItem.ALERGIA -> esquema.errorContainer to esquema.onErrorContainer
+        TipoItem.RESULTADO -> esquema.primaryContainer to esquema.onPrimaryContainer
+        else -> esquema.secondaryContainer to esquema.onSecondaryContainer
+    }
+    Etiqueta(texto = nombreTipoItem(tipo), fondo = fondo, contenido = contenido, modifier = modifier)
+}
+
+@Composable
+fun EtiquetaEstadoReferencia(estado: String, modifier: Modifier = Modifier) {
+    val esquema = MaterialTheme.colorScheme
+    val (fondo, contenido) = when (estado) {
+        EstadoReferencia.REGISTRADA -> esquema.secondaryContainer to esquema.onSecondaryContainer
+        EstadoReferencia.ENVIADA -> esquema.primaryContainer to esquema.onPrimaryContainer
+        EstadoReferencia.RECIBIDA, EstadoReferencia.CONTRARREFERIDA ->
+            MaterialTheme.nexo.exitoContenedor to MaterialTheme.nexo.sobreExitoContenedor
+        else -> esquema.surfaceVariant to esquema.onSurfaceVariant
+    }
+    Etiqueta(
+        texto = nombreEstadoReferencia(estado),
+        fondo = fondo,
+        contenido = contenido,
+        modifier = modifier
+    )
 }

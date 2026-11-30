@@ -16,4 +16,10 @@ interface EstablecimientoDao {
 
     @Query("SELECT COUNT(*) FROM establecimiento")
     suspend fun contar(): Int
+
+    @Query("SELECT * FROM establecimiento WHERE id_establecimiento = :id")
+    suspend fun buscarPorId(id: Int): EstablecimientoEntity?
+
+    @Query("SELECT * FROM establecimiento WHERE tipo = :tipo LIMIT 1")
+    suspend fun buscarPorTipo(tipo: String): EstablecimientoEntity?
 }

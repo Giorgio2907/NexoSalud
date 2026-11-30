@@ -21,4 +21,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun establecimientoDao(): EstablecimientoDao
     abstract fun pacienteDao(): PacienteDao
     abstract fun diagnosticoCie10Dao(): DiagnosticoCie10Dao
+    abstract fun usuarioDao(): UsuarioDao
+    abstract fun resumenClinicoDao(): ResumenClinicoDao
+    abstract fun referenciaDao(): ReferenciaDao
 }

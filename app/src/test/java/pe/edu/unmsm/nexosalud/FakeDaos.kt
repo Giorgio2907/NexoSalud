@@ -1,0 +1,116 @@
+package pe.edu.unmsm.nexosalud
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Dao
+import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Entity
+import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
+import pe.edu.unmsm.nexosalud.data.local.EstablecimientoEntity
+import pe.edu.unmsm.nexosalud.data.local.ItemClinicoEntity
+import pe.edu.unmsm.nexosalud.data.local.ResumenClinicoDao
+import pe.edu.unmsm.nexosalud.data.local.ResumenClinicoEntity
+import pe.edu.unmsm.nexosalud.data.local.ResumenConItems
+import pe.edu.unmsm.nexosalud.data.local.UsuarioDao
+import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
+import pe.edu.unmsm.nexosalud.data.local.ReferenciaDao
+import pe.edu.unmsm.nexosalud.data.local.ReferenciaEntity
+class FakeUsuarioDao : UsuarioDao {
+    private val usuarios = mutableListOf<UsuarioEntity>()
+
+    override suspend fun insertar(usuario: UsuarioEntity): Long {
+        usuarios.add(usuario.copy(id = usuarios.size + 1))
+        return usuarios.size.toLong()
+    }
+
+    override suspend fun buscarPorNombre(nombre: String): UsuarioEntity? =
+        usuarios.firstOrNull { it.nombreUsuario == nombre }
+
+    override suspend fun contar(): Int = usuarios.size
+}
+
+class FakeEstablecimientoDao : EstablecimientoDao {
+    private val datos = MutableStateFlow<List<EstablecimientoEntity>>(emptyList())
+
+    override suspend fun insertar(establecimiento: EstablecimientoEntity): Long {
+        val conId = establecimiento.copy(id = datos.value.size + 1)
+        datos.value = datos.value + conId
+        return conId.id.toLong()
+    }
+
+    override fun listar(): Flow<List<EstablecimientoEntity>> = datos
+
+    override suspend fun contar(): Int = datos.value.size
+
+    override suspend fun buscarPorId(id: Int): EstablecimientoEntity? =
+        datos.value.firstOrNull { it.id == id }
+
+    override suspend fun buscarPorTipo(tipo: String): EstablecimientoEntity? =
+        datos.value.firstOrNull { it.tipo == tipo }
+}
+
+class FakeDiagnosticoCie10Dao(
+    inicial: List<DiagnosticoCie10Entity> = emptyList()
+) : DiagnosticoCie10Dao {
+    private val datos = MutableStateFlow(inicial)
+
+    override suspend fun insertarTodos(diagnosticos: List<DiagnosticoCie10Entity>) {
+        val nuevos = diagnosticos.filter { n -> datos.value.none { it.codigo == n.codigo } }
+        datos.value = datos.value + nuevos
+    }
+
+    override fun listar(): Flow<List<DiagnosticoCie10Entity>> = datos
+
+    override suspend fun buscarPorCodigo(codigo: String): DiagnosticoCie10Entity? =
+        datos.value.firstOrNull { it.codigo == codigo }
+
+    override suspend fun contar(): Int = datos.value.size
+}
+
+class FakeResumenClinicoDao : ResumenClinicoDao() {
+    private val resumenes = MutableStateFlow<List<ResumenConItems>>(emptyList())
+
+    override suspend fun insertarResumen(resumen: ResumenClinicoEntity): Long {
+        val id = resumenes.value.size + 1
+        resumenes.value = listOf(ResumenConItems(resumen.copy(id = id), emptyList())) + resumenes.value
+        return id.toLong()
+    }
+
+    override suspend fun insertarItems(items: List<ItemClinicoEntity>) {
+        resumenes.value = resumenes.value.map { r ->
+            val propios = items.filter { it.idResumen == r.resumen.id }
+            if (propios.isEmpty()) r else r.copy(items = r.items + propios)
+        }
+    }
+
+    override fun listarConItems(idPaciente: Int): Flow<List<ResumenConItems>> =
+        resumenes.map { lista -> lista.filter { it.resumen.idPaciente == idPaciente } }
+    override suspend fun ultimoConItems(idPaciente: Int): ResumenConItems? =
+        resumenes.value.firstOrNull { it.resumen.idPaciente == idPaciente }
+
+}
+class FakeReferenciaDao : ReferenciaDao {
+    private val datos = MutableStateFlow<List<ReferenciaEntity>>(emptyList())
+
+    override suspend fun insertar(referencia: ReferenciaEntity): Long {
+        val id = datos.value.size + 1
+        datos.value = listOf(referencia.copy(id = id)) + datos.value
+        return id.toLong()
+    }
+
+    override fun listarPorPaciente(idPaciente: Int): Flow<List<ReferenciaEntity>> =
+        datos.map { lista -> lista.filter { it.idPaciente == idPaciente } }
+
+    override suspend fun contarActivas(
+        idPaciente: Int,
+        idDestino: Int,
+        especialidad: String,
+        estadoCerrada: String
+    ): Int = datos.value.count {
+        it.idPaciente == idPaciente &&
+                it.idEstablecimientoDestino == idDestino &&
+                it.especialidadSolicitada == especialidad &&
+                it.estado != estadoCerrada
+    }
+}
+

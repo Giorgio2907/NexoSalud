@@ -19,4 +19,7 @@ interface PacienteDao {
 
     @Query("SELECT * FROM paciente WHERE id_paciente = :id")
     fun listarPorId(id: Int): Flow<List<PacienteEntity>>
+
+    @Query("SELECT * FROM paciente WHERE id_paciente = :id")
+    suspend fun buscarPorId(id: Int): PacienteEntity?
 }

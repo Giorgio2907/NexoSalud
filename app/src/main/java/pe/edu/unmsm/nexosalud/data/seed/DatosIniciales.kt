@@ -3,6 +3,7 @@ package pe.edu.unmsm.nexosalud.data.seed
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Entity
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoEntity
 import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
+import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 
 object DatosIniciales {
 
@@ -17,6 +18,16 @@ object DatosIniciales {
             tipo = "HOSPITAL",
             urlApi = "http://10.0.2.2:8080"
         )
+    )
+
+    // SOLO DEMOSTRACIÓN. En el piloto real las cuentas las crea la DIRIS o la jefatura.
+    const val CLAVE_DEMO = "Nexo2026!"
+
+    data class UsuarioDemo(val nombre: String, val tipoEstablecimiento: String)
+
+    val usuarios = listOf(
+        UsuarioDemo("admin.cmi", TipoEstablecimiento.CMI),
+        UsuarioDemo("admin.hospital", TipoEstablecimiento.HOSPITAL)
     )
 
     val pacientes = (1..5).map { n ->

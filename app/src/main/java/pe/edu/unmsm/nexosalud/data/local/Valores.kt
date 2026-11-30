@@ -19,3 +19,30 @@ object EstadoReferencia {
     const val CONTRARREFERIDA = "CONTRARREFERIDA"
     const val CERRADA = "CERRADA"
 }
+
+fun nombreTipoItem(tipo: String): String = when (tipo) {
+    TipoItem.DIAGNOSTICO -> "Diagnóstico"
+    TipoItem.MEDICAMENTO -> "Medicamento"
+    TipoItem.ALERGIA -> "Alergia"
+    TipoItem.RESULTADO -> "Resultado"
+    else -> tipo
+}
+
+fun nombreEstadoReferencia(estado: String): String = when (estado) {
+    EstadoReferencia.REGISTRADA -> "Registrada"
+    EstadoReferencia.ENVIADA -> "Enviada"
+    EstadoReferencia.RECIBIDA -> "Recibida"
+    EstadoReferencia.CONTRARREFERIDA -> "Contrarreferida"
+    EstadoReferencia.CERRADA -> "Cerrada"
+    else -> estado
+}
+
+// Lista de ejemplo. La lista real la define el hospital de referencia.
+object Especialidades {
+    val lista = listOf(
+        "Cardiología", "Cirugía general", "Dermatología", "Endocrinología",
+        "Gastroenterología", "Ginecología y obstetricia", "Medicina interna",
+        "Neumología", "Neurología", "Oftalmología", "Otorrinolaringología",
+        "Pediatría", "Psiquiatría", "Traumatología", "Urología"
+    )
+}

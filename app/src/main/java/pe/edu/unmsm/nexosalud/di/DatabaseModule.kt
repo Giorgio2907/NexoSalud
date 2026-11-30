@@ -12,6 +12,9 @@ import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Dao
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
 import pe.edu.unmsm.nexosalud.data.local.PacienteDao
 import javax.inject.Singleton
+import pe.edu.unmsm.nexosalud.data.local.UsuarioDao
+import pe.edu.unmsm.nexosalud.data.local.ResumenClinicoDao
+import pe.edu.unmsm.nexosalud.data.local.ReferenciaDao
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -34,4 +37,12 @@ object DatabaseModule {
 
     @Provides
     fun provideDiagnosticoDao(db: AppDatabase): DiagnosticoCie10Dao = db.diagnosticoCie10Dao()
+
+    @Provides
+    fun provideUsuarioDao(db: AppDatabase): UsuarioDao = db.usuarioDao()
+
+    @Provides
+    fun provideResumenClinicoDao(db: AppDatabase): ResumenClinicoDao = db.resumenClinicoDao()
+    @Provides
+    fun provideReferenciaDao(db: AppDatabase): ReferenciaDao = db.referenciaDao()
 }

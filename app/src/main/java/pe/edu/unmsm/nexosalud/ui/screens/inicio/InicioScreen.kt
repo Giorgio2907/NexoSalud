@@ -1,0 +1,110 @@
+package pe.edu.unmsm.nexosalud.ui.screens.inicio
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import pe.edu.unmsm.nexosalud.data.auth.Sesion
+import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
+
+@Composable
+fun InicioScreen(sesion: Sesion, onCerrarSesion: () -> Unit) {
+    val esquema = MaterialTheme.colorScheme
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = esquema.surface),
+            border = BorderStroke(1.dp, esquema.outlineVariant)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .background(esquema.primaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = null,
+                        tint = esquema.onPrimaryContainer
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Bienvenido",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = esquema.onSurfaceVariant
+                    )
+                    Text(sesion.nombreUsuario, style = MaterialTheme.typography.titleLarge)
+                    Etiqueta(
+                        texto = sesion.nombreEstablecimiento,
+                        fondo = esquema.primaryContainer,
+                        contenido = esquema.onPrimaryContainer
+                    )
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = esquema.surface),
+            border = BorderStroke(1.dp, esquema.outlineVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Su perfil", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = if (sesion.esCmi)
+                        "Personal del CMI: registra pacientes, resúmenes clínicos y referencias, y los envía al hospital"
+                    else
+                        "Personal del hospital: recibe referencias, consulta el resumen clínico y registra la contrarreferencia",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = esquema.onSurfaceVariant
+                )
+            }
+        }
+
+        OutlinedButton(
+            onClick = onCerrarSesion,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Text("Cerrar sesión")
+        }
+    }
+}

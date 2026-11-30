@@ -1,65 +1,85 @@
 package pe.edu.unmsm.nexosalud.ui.navigation
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import pe.edu.unmsm.nexosalud.model.PacienteViewModel
-import pe.edu.unmsm.nexosalud.ui.screens.catalogo.CatalogoScreen
-import pe.edu.unmsm.nexosalud.ui.screens.pacientes.PacientesScreen
-import pe.edu.unmsm.nexosalud.model.DiagnosticoViewModel
-import androidx.navigation.NavType
 import androidx.navigation.navArgument
-import pe.edu.unmsm.nexosalud.ui.screens.pacientes.DetallePacienteScreen
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import pe.edu.unmsm.nexosalud.data.auth.Sesion
+import pe.edu.unmsm.nexosalud.model.DiagnosticoViewModel
+import pe.edu.unmsm.nexosalud.model.PacienteViewModel
 import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
-import androidx.compose.foundation.layout.PaddingValues
-
+import pe.edu.unmsm.nexosalud.ui.screens.catalogo.CatalogoScreen
+import pe.edu.unmsm.nexosalud.ui.screens.inicio.InicioScreen
+import pe.edu.unmsm.nexosalud.ui.screens.pacientes.DetallePacienteScreen
+import pe.edu.unmsm.nexosalud.ui.screens.pacientes.PacientesScreen
+import pe.edu.unmsm.nexosalud.model.ResumenViewModel
+import pe.edu.unmsm.nexosalud.ui.screens.resumen.NuevoResumenScreen
+import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
+import pe.edu.unmsm.nexosalud.ui.screens.referencia.NuevaReferenciaScreen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavigation(
+    sesion: Sesion,
     pacienteViewModel: PacienteViewModel,
-    diagnosticoViewModel: DiagnosticoViewModel
+    diagnosticoViewModel: DiagnosticoViewModel,
+    resumenViewModel: ResumenViewModel,
+    referenciaViewModel: ReferenciaViewModel,
+    onCerrarSesion: () -> Unit
 ) {
     val navController = rememberNavController()
     val entradaActual by navController.currentBackStackEntryAsState()
     val rutaActual = entradaActual?.destination?.route
 
     val titulo = when (rutaActual) {
+        Routes.Pacientes.ruta -> Routes.Pacientes.titulo
         Routes.Catalogo.ruta -> Routes.Catalogo.titulo
         Routes.Detalle.ruta -> Routes.Detalle.titulo
-        else -> Routes.Pacientes.titulo
+        Routes.NuevoResumen.ruta -> Routes.NuevoResumen.titulo
+        Routes.NuevaReferencia.ruta -> Routes.NuevaReferencia.titulo
+        else -> Routes.Inicio.titulo
     }
+
     val esquema = MaterialTheme.colorScheme
     val (fondoSeccion, textoSeccion) = when (rutaActual) {
         Routes.Catalogo.ruta -> esquema.secondaryContainer to esquema.onSecondaryContainer
         else -> esquema.primaryContainer to esquema.onPrimaryContainer
+    }
+
+    // Las pestañas dependen del perfil: solo el CMI registra pacientes
+    val items = buildList {
+        add(ItemBarra(Routes.Inicio, Icons.Default.Home))
+        if (sesion.esCmi) add(ItemBarra(Routes.Pacientes, Icons.Default.People))
+        add(ItemBarra(Routes.Catalogo, Icons.Default.Description))
     }
 
     Scaffold(
@@ -89,35 +109,87 @@ fun AppNavigation(
                 )
             )
         },
-        bottomBar = { BottomBar(navController, rutaActual) }
+        bottomBar = { BottomBar(navController, rutaActual, items) }
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.Pacientes.ruta,
+            startDestination = Routes.Inicio.ruta,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(Routes.Pacientes.ruta) {
-                PacientesScreen(
-                    viewModel = pacienteViewModel,
-                    onAbrirDetalle = { id ->
-                        navController.navigate(Routes.Detalle.crearRuta(id))
-                    }
-                )
+            composable(Routes.Inicio.ruta) { InicioScreen(sesion, onCerrarSesion) }
+
+            if (sesion.esCmi) {
+                composable(Routes.Pacientes.ruta) {
+                    PacientesScreen(
+                        viewModel = pacienteViewModel,
+                        onAbrirDetalle = { id ->
+                            navController.navigate(Routes.Detalle.crearRuta(id))
+                        }
+                    )
+                }
+                composable(
+                    route = Routes.Detalle.ruta,
+                    arguments = listOf(
+                        navArgument("idPaciente") { type = NavType.IntType }
+                    )
+                ) { backStackEntry ->
+                    val idPaciente = backStackEntry.arguments?.getInt("idPaciente") ?: 0
+                    DetallePacienteScreen(
+                        idPaciente = idPaciente,
+                        viewModel = pacienteViewModel,
+                        resumenViewModel = resumenViewModel,
+                        referenciaViewModel = referenciaViewModel,
+                        onNuevoResumen = {
+                            resumenViewModel.reiniciar()
+                            navController.navigate(Routes.NuevoResumen.crearRuta(idPaciente))
+                        },
+                        onNuevaReferencia = {
+                            referenciaViewModel.reiniciar()
+                            navController.navigate(Routes.NuevaReferencia.crearRuta(idPaciente))
+                        },
+                        onVolver = { navController.popBackStack() }
+                    )
+                }
             }
-            composable(Routes.Catalogo.ruta) { CatalogoScreen(diagnosticoViewModel) }
+                composable(
+                    route = Routes.NuevoResumen.ruta,
+                    arguments = listOf(
+                        navArgument("idPaciente") { type = NavType.IntType }
+                    )
+                ) { backStackEntry ->
+                    val idPaciente = backStackEntry.arguments?.getInt("idPaciente") ?: 0
+                    NuevoResumenScreen(
+                        idPaciente = idPaciente,
+                        resumenViewModel = resumenViewModel,
+                        pacienteViewModel = pacienteViewModel,
+                        onGuardado = { navController.popBackStack() },
+                        onCancelar = {
+                            resumenViewModel.reiniciar()
+                            navController.popBackStack()
+                        }
+                    )
+                }
             composable(
-                route = Routes.Detalle.ruta,
+                route = Routes.NuevaReferencia.ruta,
                 arguments = listOf(
                     navArgument("idPaciente") { type = NavType.IntType }
                 )
             ) { backStackEntry ->
                 val idPaciente = backStackEntry.arguments?.getInt("idPaciente") ?: 0
-                DetallePacienteScreen(
+                NuevaReferenciaScreen(
                     idPaciente = idPaciente,
-                    viewModel = pacienteViewModel,
-                    onVolver = { navController.popBackStack() }
+                    referenciaViewModel = referenciaViewModel,
+                    resumenViewModel = resumenViewModel,
+                    pacienteViewModel = pacienteViewModel,
+                    onGuardado = { navController.popBackStack() },
+                    onCancelar = {
+                        referenciaViewModel.reiniciar()
+                        navController.popBackStack()
+                    }
                 )
             }
+
+            composable(Routes.Catalogo.ruta) { CatalogoScreen(diagnosticoViewModel) }
         }
     }
 }
@@ -125,17 +197,19 @@ fun AppNavigation(
 private data class ItemBarra(val ruta: Routes, val icono: ImageVector)
 
 @Composable
-private fun BottomBar(navController: NavController, rutaActual: String?) {
-    val items = listOf(
-        ItemBarra(Routes.Pacientes, Icons.Default.People),
-        ItemBarra(Routes.Catalogo, Icons.Default.Description)
-    )
-
+private fun BottomBar(
+    navController: NavController,
+    rutaActual: String?,
+    items: List<ItemBarra>
+) {
     NavigationBar {
         items.forEach { item ->
             NavigationBarItem(
                 selected = rutaActual == item.ruta.ruta ||
-                        (item.ruta == Routes.Pacientes && rutaActual == Routes.Detalle.ruta),
+                        (item.ruta == Routes.Pacientes &&
+                                (rutaActual == Routes.Detalle.ruta ||
+                                        rutaActual == Routes.NuevoResumen.ruta ||
+                                        rutaActual == Routes.NuevaReferencia.ruta)),
                 onClick = {
                     navController.navigate(item.ruta.ruta) {
                         popUpTo(navController.graph.findStartDestination().id) {
