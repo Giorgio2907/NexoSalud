@@ -1,0 +1,100 @@
+package pe.edu.unmsm.nexosalud.servidor.repositorio
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.jetbrains.exposed.sql.ResultRow
+import org.jetbrains.exposed.sql.SortOrder
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.selectAll
+import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
+import pe.edu.unmsm.nexosalud.servidor.database.ReferenciaRecibidaTabla
+import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
+import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaDetalleResponse
+import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
+import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaResponse
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+class ReferenciaRepositorio {
+
+    // Recibe una referencia ya validada. Un candado ordena las peticiones simultáneas.
+    suspend fun recibir(datos: ReferenciaRequest): Recepcion = candado.withLock {
+        newSuspendedTransaction(Dispatchers.IO) {
+            val existente = ReferenciaRecibidaTabla.selectAll()
+                .where {
+                    (ReferenciaRecibidaTabla.origen eq datos.origen) and
+                        (ReferenciaRecibidaTabla.idReferenciaOrigen eq datos.idReferenciaOrigen)
+                }
+                .singleOrNull()
+
+            val resultado: Recepcion = if (existente != null) {
+                val mismosDatos =
+                    existente[ReferenciaRecibidaTabla.codigoPaciente] == datos.codigoPaciente &&
+                        existente[ReferenciaRecibidaTabla.especialidad] == datos.especialidad &&
+                        existente[ReferenciaRecibidaTabla.fecha] == datos.fecha
+                if (mismosDatos) {
+                    Recepcion.Repetida(existente[ReferenciaRecibidaTabla.id])
+                } else {
+                    Recepcion.Conflicto
+                }
+            } else {
+                val nuevo = ReferenciaRecibidaTabla.insert {
+                    it[ReferenciaRecibidaTabla.idReferenciaOrigen] = datos.idReferenciaOrigen
+                    it[ReferenciaRecibidaTabla.origen] = datos.origen
+                    it[ReferenciaRecibidaTabla.codigoPaciente] = datos.codigoPaciente
+                    it[ReferenciaRecibidaTabla.especialidad] = datos.especialidad
+                    it[ReferenciaRecibidaTabla.fecha] = datos.fecha
+                    it[ReferenciaRecibidaTabla.estado] = ESTADO_RECIBIDA
+                    it[ReferenciaRecibidaTabla.fechaRecepcion] = ahoraIso()
+                    it[ReferenciaRecibidaTabla.paquete] = datos.paquete.toString()
+                }
+                Recepcion.Nueva(nuevo[ReferenciaRecibidaTabla.id])
+            }
+            resultado
+        }
+    }
+
+    suspend fun listar(): List<ReferenciaResponse> =
+        newSuspendedTransaction(Dispatchers.IO) {
+            ReferenciaRecibidaTabla.selectAll()
+                .orderBy(ReferenciaRecibidaTabla.id to SortOrder.DESC)
+                .map { it.aResponse() }
+        }
+
+    suspend fun obtenerPorId(id: Int): ReferenciaDetalleResponse? =
+        newSuspendedTransaction(Dispatchers.IO) {
+            ReferenciaRecibidaTabla.selectAll()
+                .where { ReferenciaRecibidaTabla.id eq id }
+                .map { fila ->
+                    ReferenciaDetalleResponse(
+                        referencia = fila.aResponse(),
+                        paquete = Json.parseToJsonElement(fila[ReferenciaRecibidaTabla.paquete]).jsonObject
+                    )
+                }
+                .singleOrNull()
+        }
+
+    private fun ResultRow.aResponse() = ReferenciaResponse(
+        id = this[ReferenciaRecibidaTabla.id],
+        idReferenciaOrigen = this[ReferenciaRecibidaTabla.idReferenciaOrigen],
+        origen = this[ReferenciaRecibidaTabla.origen],
+        codigoPaciente = this[ReferenciaRecibidaTabla.codigoPaciente],
+        especialidad = this[ReferenciaRecibidaTabla.especialidad],
+        fecha = this[ReferenciaRecibidaTabla.fecha],
+        estado = this[ReferenciaRecibidaTabla.estado],
+        fechaRecepcion = this[ReferenciaRecibidaTabla.fechaRecepcion]
+    )
+
+    private fun ahoraIso(): String =
+        LocalDateTime.now().withNano(0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+
+    private companion object {
+        const val ESTADO_RECIBIDA = "RECIBIDA"
+        val candado = Mutex()
+    }
+}

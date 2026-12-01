@@ -1,0 +1,9 @@
+ktor:
+  deployment:
+    port: 8080
+    host: 0.0.0.0
+  application:
+    modules:
+      - pe.edu.unmsm.nexosalud.servidor.DatabaseKt.configuracionInicial
+      - pe.edu.unmsm.nexosalud.servidor.SerializacionKt.configurarSerializacion
+      - pe.edu.unmsm.nexosalud.servidor.RoutingKt.configureRouting
