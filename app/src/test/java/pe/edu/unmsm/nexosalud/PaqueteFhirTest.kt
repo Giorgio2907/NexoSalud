@@ -1,5 +1,7 @@
 package pe.edu.unmsm.nexosalud
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -16,6 +18,7 @@ import pe.edu.unmsm.nexosalud.data.local.ResumenClinicoEntity
 import pe.edu.unmsm.nexosalud.data.local.ResumenConItems
 import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 import pe.edu.unmsm.nexosalud.data.local.TipoItem
+import java.io.File
 
 class PaqueteFhirTest {
 
@@ -126,5 +129,23 @@ class PaqueteFhirTest {
     @Test
     fun elMismoResumenGeneraSiempreElMismoPaquete() {
         assertEquals(construir(), construir())
+    }
+
+    // Contrato entre la app y el servidor: el servidor valida este archivo en sus pruebas
+    @Test
+    fun generaElPaqueteDeEjemploQueValidaElServidor() {
+        val paquete = construir(
+            extra(2, TipoItem.ALERGIA, "Penicilina"),
+            extra(3, TipoItem.MEDICAMENTO, "Enalapril 10 mg"),
+            extra(4, TipoItem.RESULTADO, "Hemoglobina 11 g/dL")
+        )
+        // Las pruebas locales corren dentro de app/, así que ../contrato queda en la raíz
+        val carpeta = File("../contrato").also { it.mkdirs() }
+        val archivo = File(carpeta, "paquete-ejemplo.json")
+        archivo.writeText(
+            Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), paquete) + "\n",
+            Charsets.UTF_8
+        )
+        assertTrue(archivo.exists())
     }
 }

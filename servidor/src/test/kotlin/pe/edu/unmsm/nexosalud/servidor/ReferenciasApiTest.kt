@@ -140,4 +140,20 @@ class ReferenciasApiTest {
         assertEquals(HttpStatusCode.OK, respuesta.status)
         assertTrue(respuesta.bodyAsText().contains("OK"))
     }
+
+    @Test
+    fun recibeElPaqueteRealGeneradoPorLaApp() = probar {
+        val archivo = File("../contrato/paquete-ejemplo.json")
+        assertTrue(
+            archivo.exists(),
+            "Falta contrato/paquete-ejemplo.json: ejecute primero las pruebas de la app"
+        )
+        val cuerpo = """
+            {"idReferenciaOrigen":1,"origen":"CMI El Progreso","codigoPaciente":"PAC-0001",
+             "especialidad":"Cardiología","fecha":"2026-11-27T10:00:00",
+             "paquete":${archivo.readText(Charsets.UTF_8)}}
+        """.trimIndent()
+        val respuesta = enviar(cuerpo)
+        assertEquals(HttpStatusCode.Created, respuesta.status)
+    }
 }

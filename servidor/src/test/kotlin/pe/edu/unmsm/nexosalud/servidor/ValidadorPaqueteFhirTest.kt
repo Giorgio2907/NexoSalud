@@ -4,9 +4,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import pe.edu.unmsm.nexosalud.servidor.servicio.ValidadorPaqueteFhir
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 class ValidadorPaqueteFhirTest {
 
@@ -68,5 +70,15 @@ class ValidadorPaqueteFhirTest {
         assertFailsWith<IllegalArgumentException> {
             ValidadorPaqueteFhir.validar(paquete(texto), "PAC-0001")
         }
+    }
+
+    @Test
+    fun aceptaElPaqueteGeneradoPorLaApp() {
+        val archivo = File("../contrato/paquete-ejemplo.json")
+        assertTrue(
+            archivo.exists(),
+            "Falta contrato/paquete-ejemplo.json: ejecute primero las pruebas de la app"
+        )
+        ValidadorPaqueteFhir.validar(paquete(archivo.readText(Charsets.UTF_8)), "PAC-0001")
     }
 }
