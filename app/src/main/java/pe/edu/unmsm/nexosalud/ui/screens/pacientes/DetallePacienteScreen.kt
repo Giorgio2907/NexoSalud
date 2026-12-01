@@ -36,12 +36,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import pe.edu.unmsm.nexosalud.data.local.EstadoReferencia
 import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
 import pe.edu.unmsm.nexosalud.data.local.TipoItem
 import pe.edu.unmsm.nexosalud.data.repository.Pertinencia
@@ -83,6 +87,9 @@ fun DetallePacienteScreen(
     val avisoResumen = mensajeResumen
     val avisoReferencia = mensajeReferencia
     val paquete by referenciaViewModel.paquete.collectAsState()
+    val enviandoId by referenciaViewModel.enviando.collectAsState()
+    val resultadoEnvio by referenciaViewModel.resultadoEnvio.collectAsState()
+    var idPorEnviar by rememberSaveable { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(avisoResumen) {
         if (avisoResumen != null) {
@@ -228,6 +235,9 @@ fun DetallePacienteScreen(
                     items(referencias, key = { "referencia-${it.referencia.id}" }) { vista ->
                         TarjetaReferencia(
                             vista = vista,
+                            enviando = enviandoId == vista.referencia.id,
+                            bloqueado = enviandoId != null,
+                            onEnviar = { idPorEnviar = vista.referencia.id },
                             onVerPaquete = { referenciaViewModel.verPaquete(vista.referencia.id) }
                         )
                     }
@@ -264,6 +274,47 @@ fun DetallePacienteScreen(
             },
             confirmButton = {
                 TextButton(onClick = referenciaViewModel::cerrarPaquete) { Text("Cerrar") }
+            }
+        )
+    }
+
+    val porEnviar = referencias.firstOrNull { it.referencia.id == idPorEnviar }
+    if (porEnviar != null) {
+        AlertDialog(
+            onDismissRequest = { idPorEnviar = null },
+            title = { Text("¿Enviar la referencia al hospital?") },
+            text = {
+                Text(
+                    "Se enviará la referencia de ${porEnviar.referencia.especialidadSolicitada} " +
+                        "a ${porEnviar.nombreDestino} con el resumen clínico más reciente del " +
+                        "paciente. El paquete solo incluye el código anonimizado"
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val id = porEnviar.referencia.id
+                    idPorEnviar = null
+                    referenciaViewModel.enviar(id)
+                }) { Text("Enviar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { idPorEnviar = null }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    resultadoEnvio?.let { resultado ->
+        AlertDialog(
+            onDismissRequest = referenciaViewModel::cerrarResultadoEnvio,
+            title = { Text("Envío al hospital") },
+            text = {
+                AvisoUi(
+                    texto = resultado.texto,
+                    tipo = if (resultado.esError) TipoAviso.ERROR else TipoAviso.EXITO
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = referenciaViewModel::cerrarResultadoEnvio) { Text("Aceptar") }
             }
         )
     }
@@ -378,7 +429,13 @@ private fun TarjetaResumen(registro: ResumenConAlerta) {
 }
 
 @Composable
-private fun TarjetaReferencia(vista: ReferenciaVista, onVerPaquete: () -> Unit) {
+private fun TarjetaReferencia(
+    vista: ReferenciaVista,
+    enviando: Boolean,
+    bloqueado: Boolean,
+    onEnviar: () -> Unit,
+    onVerPaquete: () -> Unit
+) {
     val esquema = MaterialTheme.colorScheme
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -409,7 +466,17 @@ private fun TarjetaReferencia(vista: ReferenciaVista, onVerPaquete: () -> Unit) 
                 style = MaterialTheme.typography.labelMedium,
                 color = esquema.onSurfaceVariant
             )
-            TextButton(onClick = onVerPaquete) { Text("Ver paquete FHIR") }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (vista.referencia.estado == EstadoReferencia.REGISTRADA) {
+                    Button(onClick = onEnviar, enabled = !bloqueado) {
+                        Text(if (enviando) "Enviando..." else "Enviar al hospital")
+                    }
+                }
+                TextButton(onClick = onVerPaquete) { Text("Ver paquete FHIR") }
+            }
         }
     }
 }

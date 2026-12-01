@@ -17,6 +17,10 @@ interface ReferenciaDao {
     @Query("SELECT * FROM referencia WHERE id_referencia = :id")
     suspend fun buscarPorId(id: Int): ReferenciaEntity?
 
+    // Cambia el estado solo si todavía es el esperado: evita saltos de estado
+    @Query("UPDATE referencia SET estado = :nuevo WHERE id_referencia = :id AND estado = :actual")
+    suspend fun cambiarEstado(id: Int, actual: String, nuevo: String): Int
+
     @Query(
         "SELECT COUNT(*) FROM referencia WHERE id_paciente = :idPaciente " +
                 "AND id_establecimiento_destino = :idDestino " +

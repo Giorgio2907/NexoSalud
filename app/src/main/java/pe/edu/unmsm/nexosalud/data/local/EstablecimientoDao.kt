@@ -22,4 +22,7 @@ interface EstablecimientoDao {
 
     @Query("SELECT * FROM establecimiento WHERE tipo = :tipo LIMIT 1")
     suspend fun buscarPorTipo(tipo: String): EstablecimientoEntity?
+
+    @Query("UPDATE establecimiento SET url_api = :url WHERE id_establecimiento = :id")
+    suspend fun actualizarUrlApi(id: Int, url: String): Int
 }

@@ -1,0 +1,25 @@
+package pe.edu.unmsm.nexosalud.di
+
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import pe.edu.unmsm.nexosalud.data.remote.HttpClienteFormat
+import pe.edu.unmsm.nexosalud.data.remote.KtorServidorApi
+import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object RedModule {
+
+    @Provides
+    @Singleton
+    fun provideHttpClient(): HttpClient = HttpClienteFormat.crear(CIO.create())
+
+    @Provides
+    @Singleton
+    fun provideServidorApi(client: HttpClient): ServidorApi = KtorServidorApi(client)
+}

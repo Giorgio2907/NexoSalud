@@ -116,7 +116,7 @@ fun AppNavigation(
             startDestination = Routes.Inicio.ruta,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(Routes.Inicio.ruta) { InicioScreen(sesion, onCerrarSesion) }
+            composable(Routes.Inicio.ruta) { InicioScreen(sesion, referenciaViewModel, onCerrarSesion) }
 
             if (sesion.esCmi) {
                 composable(Routes.Pacientes.ruta) {

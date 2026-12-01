@@ -1,0 +1,25 @@
+package pe.edu.unmsm.nexosalud.data.remote
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+
+// Se duplican a propósito en la app y en el servidor, como Persona en la bitácora del profesor
+@Serializable
+data class ReferenciaRequest(
+    val idReferenciaOrigen: Int,
+    val origen: String,
+    val codigoPaciente: String,
+    val especialidad: String,
+    val fecha: String,
+    val paquete: JsonObject
+)
+
+@Serializable
+data class ConfirmacionResponse(
+    val idServidor: Int = 0,
+    val idReferenciaOrigen: Int = 0,
+    val mensaje: String = ""
+)
+
+@Serializable
+data class ErrorResponse(val mensaje: String = "")

@@ -6,7 +6,12 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonObject
+import pe.edu.unmsm.nexosalud.data.auth.Sesion
 import pe.edu.unmsm.nexosalud.data.fhir.PaqueteFhir
+import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionResponse
+import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
+import pe.edu.unmsm.nexosalud.data.remote.Resultado
+import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Dao
 import pe.edu.unmsm.nexosalud.data.local.Especialidades
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
@@ -33,7 +38,8 @@ class ReferenciaRepository @Inject constructor(
     private val diagnosticoDao: DiagnosticoCie10Dao,
     private val pacienteDao: PacienteDao,
     private val establecimientoDao: EstablecimientoDao,
-    private val auth: AuthRepository
+    private val auth: AuthRepository,
+    private val api: ServidorApi
 ) {
     val destinos: Flow<List<EstablecimientoEntity>> =
         establecimientoDao.listar().map { lista ->
@@ -130,5 +136,69 @@ class ReferenciaRepository @Inject constructor(
             ?: throw IllegalArgumentException("El paciente no tiene un resumen clínico")
 
         return PaqueteFhir.construir(paciente, origen, resumen)
+    }
+
+    // Envía la referencia con su paquete FHIR. Cambia a ENVIADA solo si el servidor confirma.
+    suspend fun enviar(idReferencia: Int): Resultado<ConfirmacionResponse> {
+        val sesion = sesionCmi("Solo el personal del CMI envía referencias")
+        val referencia = referenciaDao.buscarPorId(idReferencia)
+            ?: throw IllegalArgumentException("La referencia no existe")
+        require(referencia.idEstablecimientoOrigen == sesion.idEstablecimiento) {
+            "La referencia pertenece a otro establecimiento"
+        }
+        require(referencia.estado == EstadoReferencia.REGISTRADA) { "La referencia ya fue enviada" }
+
+        val destino = establecimientoDao.buscarPorId(referencia.idEstablecimientoDestino)
+            ?: throw IllegalArgumentException("El hospital de destino no existe")
+        require(destino.urlApi.isNotBlank()) { "Configure la dirección del hospital antes de enviar" }
+
+        val paciente = pacienteDao.buscarPorId(referencia.idPaciente)
+            ?: throw IllegalArgumentException("El paciente no existe")
+
+        val request = ReferenciaRequest(
+            idReferenciaOrigen = referencia.id,
+            origen = sesion.nombreEstablecimiento,
+            codigoPaciente = paciente.codigoAnonimo,
+            especialidad = referencia.especialidadSolicitada,
+            fecha = referencia.fecha,
+            paquete = paquetePara(idReferencia)
+        )
+
+        val resultado = api.enviarReferencia(destino.urlApi, request)
+        if (resultado is Resultado.Exito) {
+            referenciaDao.cambiarEstado(
+                referencia.id, EstadoReferencia.REGISTRADA, EstadoReferencia.ENVIADA
+            )
+        }
+        return resultado
+    }
+
+    suspend fun guardarDireccion(idHospital: Int, direccion: String) {
+        sesionCmi("Solo el personal del CMI configura el hospital")
+        val hospital = establecimientoDao.buscarPorId(idHospital)
+            ?.takeIf { it.tipo == TipoEstablecimiento.HOSPITAL }
+            ?: throw IllegalArgumentException("El hospital no existe")
+        establecimientoDao.actualizarUrlApi(hospital.id, normalizarDireccion(direccion))
+    }
+
+    suspend fun probarConexion(direccion: String): Resultado<String> {
+        sesionCmi("Solo el personal del CMI prueba la conexión")
+        return api.probarConexion(normalizarDireccion(direccion))
+    }
+
+    private fun sesionCmi(mensaje: String): Sesion {
+        val sesion = auth.sesion.value
+            ?: throw IllegalArgumentException("Inicie sesión para continuar")
+        require(sesion.esCmi) { mensaje }
+        return sesion
+    }
+
+    private fun normalizarDireccion(direccion: String): String {
+        val limpia = direccion.trim().trimEnd('/')
+        require(
+            (limpia.startsWith("http://") || limpia.startsWith("https://")) &&
+                limpia.length in 9..200
+        ) { "La dirección debe comenzar con http:// o https://" }
+        return limpia
     }
 }

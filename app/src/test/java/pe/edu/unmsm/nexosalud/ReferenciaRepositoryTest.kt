@@ -14,6 +14,8 @@ import pe.edu.unmsm.nexosalud.data.local.EstadoReferencia
 import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
 import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
+import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionResponse
+import pe.edu.unmsm.nexosalud.data.remote.Resultado
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
 import pe.edu.unmsm.nexosalud.data.repository.ReferenciaRepository
 import pe.edu.unmsm.nexosalud.data.repository.ResumenRepository
@@ -23,6 +25,8 @@ class ReferenciaRepositoryTest {
     private lateinit var auth: AuthRepository
     private lateinit var resumenes: ResumenRepository
     private lateinit var repository: ReferenciaRepository
+    private lateinit var establecimientos: FakeEstablecimientoDao
+    private lateinit var api: FakeServidorApi
     private var idPaciente = 0
     private val idCmi = 1
     private val idHospital = 2
@@ -30,12 +34,16 @@ class ReferenciaRepositoryTest {
     @Before
     fun preparar() {
         runBlocking {
-            val establecimientos = FakeEstablecimientoDao()
+            establecimientos = FakeEstablecimientoDao()
             establecimientos.insertar(
                 EstablecimientoEntity(nombre = "CMI El Progreso", tipo = TipoEstablecimiento.CMI)
             )
             establecimientos.insertar(
-                EstablecimientoEntity(nombre = "Hospital Bernales", tipo = TipoEstablecimiento.HOSPITAL)
+                EstablecimientoEntity(
+                    nombre = "Hospital Bernales",
+                    tipo = TipoEstablecimiento.HOSPITAL,
+                    urlApi = "http://10.0.2.2:8080"
+                )
             )
 
             val usuarios = FakeUsuarioDao()
@@ -56,8 +64,9 @@ class ReferenciaRepositoryTest {
             )
             val resumenDao = FakeResumenClinicoDao()
             resumenes = ResumenRepository(resumenDao, catalogo, pacientes, auth)
+            api = FakeServidorApi()
             repository = ReferenciaRepository(
-                FakeReferenciaDao(), resumenDao, catalogo, pacientes, establecimientos, auth
+                FakeReferenciaDao(), resumenDao, catalogo, pacientes, establecimientos, auth, api
             )
         }
     }
@@ -213,5 +222,95 @@ class ReferenciaRepositoryTest {
         auth.iniciarSesion("admin.hospital", "Clave123!")
         val error = errorDe { repository.paquetePara(id) }
         assertEquals("Solo el personal del CMI arma paquetes clínicos", error)
+    }
+
+    private suspend fun referenciaRegistrada(): Int {
+        conResumen("I10")
+        return repository.registrar(idPaciente, idHospital, "Cardiología", false).toInt()
+    }
+
+    @Test
+    fun enviaLaReferenciaYLaMarcaComoEnviada() = runBlocking {
+        val id = referenciaRegistrada()
+        val resultado = repository.enviar(id)
+        assertTrue(resultado is Resultado.Exito)
+        assertEquals(EstadoReferencia.ENVIADA, guardadas()[0].referencia.estado)
+        val (direccion, request) = api.recibidas.single()
+        assertEquals("http://10.0.2.2:8080", direccion)
+        assertEquals("CMI El Progreso", request.origen)
+        assertEquals(id, request.idReferenciaOrigen)
+        assertEquals("PAC-0001", request.codigoPaciente)
+        assertEquals("Cardiología", request.especialidad)
+    }
+
+    @Test
+    fun siElServidorRechazaLaReferenciaSigueRegistrada() = runBlocking {
+        val id = referenciaRegistrada()
+        api.respuesta = Resultado.Error("No se pudo conectar con el servidor")
+        val resultado = repository.enviar(id)
+        assertEquals(Resultado.Error("No se pudo conectar con el servidor"), resultado)
+        assertEquals(EstadoReferencia.REGISTRADA, guardadas()[0].referencia.estado)
+    }
+
+    @Test
+    fun noReenviaUnaReferenciaYaEnviada() = runBlocking {
+        val id = referenciaRegistrada()
+        repository.enviar(id)
+        val error = errorDe { repository.enviar(id) }
+        assertEquals("La referencia ya fue enviada", error)
+        assertEquals(1, api.recibidas.size)
+    }
+
+    @Test
+    fun elPersonalDelHospitalNoPuedeEnviar() = runBlocking {
+        val id = referenciaRegistrada()
+        auth.iniciarSesion("admin.hospital", "Clave123!")
+        val error = errorDe { repository.enviar(id) }
+        assertEquals("Solo el personal del CMI envía referencias", error)
+        assertTrue(api.recibidas.isEmpty())
+    }
+
+    @Test
+    fun noEnviaSiElHospitalNoTieneDireccion() = runBlocking {
+        val id = referenciaRegistrada()
+        establecimientos.actualizarUrlApi(idHospital, "")
+        val error = errorDe { repository.enviar(id) }
+        assertEquals("Configure la dirección del hospital antes de enviar", error)
+        assertTrue(api.recibidas.isEmpty())
+    }
+
+    @Test
+    fun guardaLaDireccionSinEspaciosNiBarraFinal() = runBlocking {
+        auth.iniciarSesion("admin.cmi", "Clave123!")
+        repository.guardarDireccion(idHospital, "  http://192.168.1.10:8080/  ")
+        assertEquals("http://192.168.1.10:8080", establecimientos.buscarPorId(idHospital)?.urlApi)
+    }
+
+    @Test
+    fun rechazaUnaDireccionSinHttp() = runBlocking {
+        auth.iniciarSesion("admin.cmi", "Clave123!")
+        val error = errorDe { repository.guardarDireccion(idHospital, "192.168.1.10:8080") }
+        assertEquals("La dirección debe comenzar con http:// o https://", error)
+    }
+
+    @Test
+    fun probarLaConexionUsaLaDireccionNormalizada() = runBlocking {
+        auth.iniciarSesion("admin.cmi", "Clave123!")
+        repository.probarConexion("http://192.168.1.10:8080/")
+        assertEquals(listOf("http://192.168.1.10:8080"), api.probadas)
+    }
+
+    @Test
+    fun unReintentoLlevaLaMismaClaveYLosMismosDatos() = runBlocking {
+        val id = referenciaRegistrada()
+        api.respuesta = Resultado.Error("No se pudo conectar con el servidor")
+        repository.enviar(id)
+        api.respuesta = Resultado.Exito(ConfirmacionResponse(1, id, "Referencia recibida"))
+        repository.enviar(id)
+        val (primero, segundo) = api.recibidas.map { it.second }
+        assertEquals(primero.idReferenciaOrigen, segundo.idReferenciaOrigen)
+        assertEquals(primero.origen, segundo.origen)
+        assertEquals(primero.fecha, segundo.fecha)
+        assertEquals(EstadoReferencia.ENVIADA, guardadas()[0].referencia.estado)
     }
 }

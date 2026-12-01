@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import pe.edu.unmsm.nexosalud.data.remote.Resultado
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
 import pe.edu.unmsm.nexosalud.data.repository.ReferenciaRepository
 import pe.edu.unmsm.nexosalud.data.repository.ReferenciaVista
@@ -50,6 +51,18 @@ class ReferenciaViewModel @Inject constructor(
 
     private val _paquete = MutableStateFlow<String?>(null)
     val paquete: StateFlow<String?> = _paquete.asStateFlow()
+
+    private val _enviando = MutableStateFlow<Int?>(null)
+    val enviando: StateFlow<Int?> = _enviando.asStateFlow()
+
+    private val _resultadoEnvio = MutableStateFlow<MensajeUi?>(null)
+    val resultadoEnvio: StateFlow<MensajeUi?> = _resultadoEnvio.asStateFlow()
+
+    private val _estadoServidor = MutableStateFlow<MensajeUi?>(null)
+    val estadoServidor: StateFlow<MensajeUi?> = _estadoServidor.asStateFlow()
+
+    private val _probando = MutableStateFlow(false)
+    val probando: StateFlow<Boolean> = _probando.asStateFlow()
 
     fun referenciasDe(idPaciente: Int): Flow<List<ReferenciaVista>> =
         repository.listarPorPaciente(idPaciente)
@@ -119,6 +132,71 @@ class ReferenciaViewModel @Inject constructor(
 
     fun cerrarPaquete() {
         _paquete.value = null
+    }
+
+    fun enviar(idReferencia: Int) {
+        if (_enviando.value != null) return
+        viewModelScope.launch {
+            _enviando.value = idReferencia
+            try {
+                _resultadoEnvio.value = when (val r = repository.enviar(idReferencia)) {
+                    is Resultado.Exito -> MensajeUi(
+                        "Referencia enviada al hospital (registro ${r.datos.idServidor})",
+                        esError = false
+                    )
+                    is Resultado.Error -> MensajeUi(r.mensaje, esError = true)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                _resultadoEnvio.value = MensajeUi(e.message ?: "Dato inválido", esError = true)
+            } catch (e: Exception) {
+                Log.e("REFERENCIA", "Error al enviar", e)
+                _resultadoEnvio.value = MensajeUi("No se pudo enviar la referencia", esError = true)
+            } finally {
+                _enviando.value = null
+            }
+        }
+    }
+
+    fun cerrarResultadoEnvio() {
+        _resultadoEnvio.value = null
+    }
+
+    fun guardarDireccion(idHospital: Int, direccion: String) {
+        viewModelScope.launch {
+            try {
+                repository.guardarDireccion(idHospital, direccion)
+                _estadoServidor.value = MensajeUi("Dirección guardada", esError = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                _estadoServidor.value = MensajeUi(e.message ?: "Dato inválido", esError = true)
+            }
+        }
+    }
+
+    fun probarConexion(direccion: String) {
+        if (_probando.value) return
+        viewModelScope.launch {
+            _probando.value = true
+            try {
+                _estadoServidor.value = when (val r = repository.probarConexion(direccion)) {
+                    is Resultado.Exito -> MensajeUi("Conexión correcta con el hospital", esError = false)
+                    is Resultado.Error -> MensajeUi(r.mensaje, esError = true)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                _estadoServidor.value = MensajeUi(e.message ?: "Dato inválido", esError = true)
+            } finally {
+                _probando.value = false
+            }
+        }
+    }
+
+    fun limpiarEstadoServidor() {
+        _estadoServidor.value = null
     }
 
     private companion object {

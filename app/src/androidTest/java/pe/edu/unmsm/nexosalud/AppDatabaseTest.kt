@@ -297,4 +297,32 @@ class AppDatabaseTest {
         assertEquals("Cardiología", dao.buscarPorId(id)?.especialidadSolicitada)
         assertNull(dao.buscarPorId(999))
     }
+
+    @Test
+    fun cambiarEstadoSoloFuncionaSiElEstadoActualCoincide() = runBlocking {
+        val (paciente, cmi, hospital) = prepararReferencias()
+        val dao = db.referenciaDao()
+        val id = dao.insertar(
+            ReferenciaEntity(
+                idPaciente = paciente,
+                idEstablecimientoOrigen = cmi,
+                idEstablecimientoDestino = hospital,
+                especialidadSolicitada = "Cardiología",
+                fecha = "2026-11-27T10:00:00"
+            )
+        ).toInt()
+        val primera = dao.cambiarEstado(id, EstadoReferencia.REGISTRADA, EstadoReferencia.ENVIADA)
+        val segunda = dao.cambiarEstado(id, EstadoReferencia.REGISTRADA, EstadoReferencia.ENVIADA)
+        assertEquals(1, primera)
+        assertEquals(0, segunda)
+        assertEquals(EstadoReferencia.ENVIADA, dao.buscarPorId(id)?.estado)
+    }
+
+    @Test
+    fun actualizarUrlApiCambiaLaDireccionDelEstablecimiento() = runBlocking {
+        val (_, _, hospital) = prepararReferencias()
+        val dao = db.establecimientoDao()
+        dao.actualizarUrlApi(hospital, "http://192.168.1.10:8080")
+        assertEquals("http://192.168.1.10:8080", dao.buscarPorId(hospital)?.urlApi)
+    }
 }

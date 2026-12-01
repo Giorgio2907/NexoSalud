@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
@@ -25,15 +27,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import pe.edu.unmsm.nexosalud.data.auth.Sesion
+import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
 import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
 
 @Composable
-fun InicioScreen(sesion: Sesion, onCerrarSesion: () -> Unit) {
+fun InicioScreen(
+    sesion: Sesion,
+    referenciaViewModel: ReferenciaViewModel,
+    onCerrarSesion: () -> Unit
+) {
     val esquema = MaterialTheme.colorScheme
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -96,6 +104,10 @@ fun InicioScreen(sesion: Sesion, onCerrarSesion: () -> Unit) {
                     color = esquema.onSurfaceVariant
                 )
             }
+        }
+
+        if (sesion.esCmi) {
+            TarjetaServidor(referenciaViewModel)
         }
 
         OutlinedButton(

@@ -15,6 +15,10 @@ import pe.edu.unmsm.nexosalud.data.local.UsuarioDao
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
 import pe.edu.unmsm.nexosalud.data.local.ReferenciaDao
 import pe.edu.unmsm.nexosalud.data.local.ReferenciaEntity
+import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionResponse
+import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
+import pe.edu.unmsm.nexosalud.data.remote.Resultado
+import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
 class FakeUsuarioDao : UsuarioDao {
     private val usuarios = mutableListOf<UsuarioEntity>()
 
@@ -47,6 +51,14 @@ class FakeEstablecimientoDao : EstablecimientoDao {
 
     override suspend fun buscarPorTipo(tipo: String): EstablecimientoEntity? =
         datos.value.firstOrNull { it.tipo == tipo }
+
+    override suspend fun actualizarUrlApi(id: Int, url: String): Int {
+        var cambiados = 0
+        datos.value = datos.value.map {
+            if (it.id == id) { cambiados++; it.copy(urlApi = url) } else it
+        }
+        return cambiados
+    }
 }
 
 class FakeDiagnosticoCie10Dao(
@@ -104,6 +116,14 @@ class FakeReferenciaDao : ReferenciaDao {
     override suspend fun buscarPorId(id: Int): ReferenciaEntity? =
         datos.value.firstOrNull { it.id == id }
 
+    override suspend fun cambiarEstado(id: Int, actual: String, nuevo: String): Int {
+        var cambiados = 0
+        datos.value = datos.value.map {
+            if (it.id == id && it.estado == actual) { cambiados++; it.copy(estado = nuevo) } else it
+        }
+        return cambiados
+    }
+
     override suspend fun contarActivas(
         idPaciente: Int,
         idDestino: Int,
@@ -117,3 +137,23 @@ class FakeReferenciaDao : ReferenciaDao {
     }
 }
 
+class FakeServidorApi : ServidorApi {
+    var respuesta: Resultado<ConfirmacionResponse> =
+        Resultado.Exito(ConfirmacionResponse(1, 1, "Referencia recibida"))
+    var respuestaProbar: Resultado<String> = Resultado.Exito("OK")
+    val recibidas = mutableListOf<Pair<String, ReferenciaRequest>>()
+    val probadas = mutableListOf<String>()
+
+    override suspend fun enviarReferencia(
+        direccion: String,
+        request: ReferenciaRequest
+    ): Resultado<ConfirmacionResponse> {
+        recibidas += direccion to request
+        return respuesta
+    }
+
+    override suspend fun probarConexion(direccion: String): Resultado<String> {
+        probadas += direccion
+        return respuestaProbar
+    }
+}

@@ -1,0 +1,131 @@
+package pe.edu.unmsm.nexosalud
+
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import pe.edu.unmsm.nexosalud.data.remote.HttpClienteFormat
+import pe.edu.unmsm.nexosalud.data.remote.KtorServidorApi
+import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
+import pe.edu.unmsm.nexosalud.data.remote.Resultado
+import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
+import java.net.ConnectException
+
+class KtorServidorApiTest {
+
+    private val solicitud = ReferenciaRequest(
+        idReferenciaOrigen = 5,
+        origen = "CMI El Progreso",
+        codigoPaciente = "PAC-0001",
+        especialidad = "Cardiología",
+        fecha = "2026-11-27T10:00:00",
+        paquete = JsonObject(mapOf("resourceType" to JsonPrimitive("Bundle")))
+    )
+
+    private fun api(
+        estado: HttpStatusCode,
+        cuerpo: String,
+        alRecibir: (HttpRequestData) -> Unit = {}
+    ): ServidorApi {
+        val motor = MockEngine { peticion ->
+            alRecibir(peticion)
+            respond(
+                content = cuerpo,
+                status = estado,
+                headers = headersOf(HttpHeaders.ContentType, "application/json")
+            )
+        }
+        return KtorServidorApi(HttpClienteFormat.crear(motor))
+    }
+
+    @Test
+    fun un201ProduceExitoConElIdDelServidor() = runBlocking {
+        val api = api(
+            HttpStatusCode.Created,
+            """{"idServidor":7,"idReferenciaOrigen":5,"mensaje":"Referencia recibida"}"""
+        )
+        val resultado = api.enviarReferencia("http://10.0.2.2:8080", solicitud)
+        assertTrue(resultado is Resultado.Exito)
+        assertEquals(7, (resultado as Resultado.Exito).datos.idServidor)
+    }
+
+    @Test
+    fun un200DeUnReintentoTambienProduceExito() = runBlocking {
+        val api = api(
+            HttpStatusCode.OK,
+            """{"idServidor":7,"idReferenciaOrigen":5,"mensaje":"La referencia ya había sido recibida"}"""
+        )
+        val resultado = api.enviarReferencia("http://10.0.2.2:8080", solicitud)
+        assertTrue(resultado is Resultado.Exito)
+    }
+
+    @Test
+    fun un409DevuelveElMensajeDelServidor() = runBlocking {
+        val api = api(
+            HttpStatusCode.Conflict,
+            """{"mensaje":"Ya existe una referencia con ese identificador y datos distintos"}"""
+        )
+        val resultado = api.enviarReferencia("http://10.0.2.2:8080", solicitud)
+        assertEquals(
+            Resultado.Error("Ya existe una referencia con ese identificador y datos distintos"),
+            resultado
+        )
+    }
+
+    @Test
+    fun unaRespuestaDeErrorSinJsonMuestraElCodigo() = runBlocking {
+        val api = api(HttpStatusCode.InternalServerError, "falló")
+        val resultado = api.enviarReferencia("http://10.0.2.2:8080", solicitud)
+        assertEquals(Resultado.Error("El servidor respondió con el código 500"), resultado)
+    }
+
+    @Test
+    fun siNoHayConexionDevuelveErrorEnVezDeLanzarUnaExcepcion() = runBlocking {
+        val motor = MockEngine { throw ConnectException("Conexión rechazada") }
+        val api = KtorServidorApi(HttpClienteFormat.crear(motor))
+        val resultado = api.enviarReferencia("http://10.0.2.2:8080", solicitud)
+        assertEquals(Resultado.Error("No se pudo conectar con el servidor"), resultado)
+    }
+
+    @Test
+    fun elEnvioUsaPostALaRutaYLlevaLosCamposDelContrato() = runBlocking {
+        var recibida: HttpRequestData? = null
+        val api = api(
+            HttpStatusCode.Created,
+            """{"idServidor":1,"idReferenciaOrigen":5,"mensaje":"ok"}"""
+        ) { recibida = it }
+
+        // La barra final de la dirección no debe duplicarse en la ruta
+        api.enviarReferencia("http://10.0.2.2:8080/", solicitud)
+
+        val peticion = recibida!!
+        assertEquals(HttpMethod.Post, peticion.method)
+        assertEquals("/api/referencias", peticion.url.encodedPath)
+        val texto = (peticion.body as TextContent).text
+        val json = Json.parseToJsonElement(texto).jsonObject
+        assertEquals(5, json["idReferenciaOrigen"]!!.jsonPrimitive.int)
+        assertEquals("PAC-0001", json["codigoPaciente"]!!.jsonPrimitive.content)
+        assertEquals("Bundle", json["paquete"]!!.jsonObject["resourceType"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun probarLaConexionConSaludOkProduceExito() = runBlocking {
+        val api = api(HttpStatusCode.OK, "OK")
+        val resultado = api.probarConexion("http://10.0.2.2:8080")
+        assertTrue(resultado is Resultado.Exito)
+    }
+}
