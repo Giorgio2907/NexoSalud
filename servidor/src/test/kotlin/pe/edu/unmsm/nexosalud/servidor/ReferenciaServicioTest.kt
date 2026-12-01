@@ -1,7 +1,7 @@
 package pe.edu.unmsm.nexosalud.servidor
 
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
 import pe.edu.unmsm.nexosalud.servidor.repositorio.ReferenciaRepositorio
 import pe.edu.unmsm.nexosalud.servidor.servicio.ReferenciaServicio
@@ -19,9 +19,7 @@ class ReferenciaServicioTest {
         codigoPaciente = "PAC-0001",
         especialidad = "Cardiología",
         fecha = "2026-11-27T10:00:00",
-        paquete = JsonObject(
-            mapOf("resourceType" to JsonPrimitive("Bundle"), "type" to JsonPrimitive("document"))
-        )
+        paquete = Json.parseToJsonElement(paqueteValido()).jsonObject
     )
 
     @Test

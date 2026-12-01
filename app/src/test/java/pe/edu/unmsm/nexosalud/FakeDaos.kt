@@ -101,6 +101,9 @@ class FakeReferenciaDao : ReferenciaDao {
     override fun listarPorPaciente(idPaciente: Int): Flow<List<ReferenciaEntity>> =
         datos.map { lista -> lista.filter { it.idPaciente == idPaciente } }
 
+    override suspend fun buscarPorId(id: Int): ReferenciaEntity? =
+        datos.value.firstOrNull { it.id == id }
+
     override suspend fun contarActivas(
         idPaciente: Int,
         idDestino: Int,

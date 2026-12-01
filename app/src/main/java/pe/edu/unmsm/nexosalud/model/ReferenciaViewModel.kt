@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
 import pe.edu.unmsm.nexosalud.data.repository.ReferenciaRepository
 import pe.edu.unmsm.nexosalud.data.repository.ReferenciaVista
@@ -45,6 +47,9 @@ class ReferenciaViewModel @Inject constructor(
 
     private val _guardando = MutableStateFlow(false)
     val guardando: StateFlow<Boolean> = _guardando.asStateFlow()
+
+    private val _paquete = MutableStateFlow<String?>(null)
+    val paquete: StateFlow<String?> = _paquete.asStateFlow()
 
     fun referenciasDe(idPaciente: Int): Flow<List<ReferenciaVista>> =
         repository.listarPorPaciente(idPaciente)
@@ -94,5 +99,30 @@ class ReferenciaViewModel @Inject constructor(
                 _guardando.value = false
             }
         }
+    }
+
+    fun verPaquete(idReferencia: Int) {
+        viewModelScope.launch {
+            try {
+                val json = repository.paquetePara(idReferencia)
+                _paquete.value = FORMATO.encodeToString(JsonElement.serializer(), json)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                _mensaje.value = MensajeUi(e.message ?: "Dato inválido", esError = true)
+            } catch (e: Exception) {
+                Log.e("REFERENCIA", "Error al armar el paquete", e)
+                _mensaje.value = MensajeUi("No se pudo armar el paquete", esError = true)
+            }
+        }
+    }
+
+    fun cerrarPaquete() {
+        _paquete.value = null
+    }
+
+    private companion object {
+        // prettyPrint: JSON legible, como el HttpClienteFormat de la bitácora del profesor
+        val FORMATO = Json { prettyPrint = true }
     }
 }

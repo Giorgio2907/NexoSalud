@@ -67,6 +67,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    implementation(libs.kotlinx.serialization.json)
 }
 
 ksp {

@@ -2,6 +2,7 @@ package pe.edu.unmsm.nexosalud
 
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -187,5 +188,30 @@ class ReferenciaRepositoryTest {
         repository.registrar(idPaciente, idHospital, "Cardiología", false)
 
         assertEquals("Hospital Bernales", guardadas()[0].nombreDestino)
+    }
+
+    @Test
+    fun armaElPaqueteFhirDeLaReferencia() = runBlocking {
+        conResumen("I10")
+        val id = repository.registrar(idPaciente, idHospital, "Cardiología", false).toInt()
+        val paquete = repository.paquetePara(id)
+        assertEquals("Bundle", paquete["resourceType"]!!.jsonPrimitive.content)
+        assertEquals("document", paquete["type"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun noArmaElPaqueteDeUnaReferenciaInexistente() = runBlocking {
+        auth.iniciarSesion("admin.cmi", "Clave123!")
+        val error = errorDe { repository.paquetePara(999) }
+        assertEquals("La referencia no existe", error)
+    }
+
+    @Test
+    fun elPersonalDelHospitalNoPuedeArmarElPaquete() = runBlocking {
+        conResumen("I10")
+        val id = repository.registrar(idPaciente, idHospital, "Cardiología", false).toInt()
+        auth.iniciarSesion("admin.hospital", "Clave123!")
+        val error = errorDe { repository.paquetePara(id) }
+        assertEquals("Solo el personal del CMI arma paquetes clínicos", error)
     }
 }

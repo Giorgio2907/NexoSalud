@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonObject
+import pe.edu.unmsm.nexosalud.data.fhir.PaqueteFhir
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Dao
 import pe.edu.unmsm.nexosalud.data.local.Especialidades
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
@@ -110,5 +112,23 @@ class ReferenciaRepository @Inject constructor(
                 estado = EstadoReferencia.REGISTRADA
             )
         )
+    }
+
+    // Arma el paquete FHIR que se enviará con la referencia (RF06)
+    suspend fun paquetePara(idReferencia: Int): JsonObject {
+        val sesion = auth.sesion.value
+            ?: throw IllegalArgumentException("Inicie sesión para continuar")
+        require(sesion.esCmi) { "Solo el personal del CMI arma paquetes clínicos" }
+
+        val referencia = referenciaDao.buscarPorId(idReferencia)
+            ?: throw IllegalArgumentException("La referencia no existe")
+        val paciente = pacienteDao.buscarPorId(referencia.idPaciente)
+            ?: throw IllegalArgumentException("El paciente no existe")
+        val origen = establecimientoDao.buscarPorId(referencia.idEstablecimientoOrigen)
+            ?: throw IllegalArgumentException("El establecimiento de origen no existe")
+        val resumen = resumenDao.ultimoConItems(referencia.idPaciente)
+            ?: throw IllegalArgumentException("El paciente no tiene un resumen clínico")
+
+        return PaqueteFhir.construir(paciente, origen, resumen)
     }
 }

@@ -14,6 +14,9 @@ interface ReferenciaDao {
     @Query("SELECT * FROM referencia WHERE id_paciente = :idPaciente ORDER BY id_referencia DESC")
     fun listarPorPaciente(idPaciente: Int): Flow<List<ReferenciaEntity>>
 
+    @Query("SELECT * FROM referencia WHERE id_referencia = :id")
+    suspend fun buscarPorId(id: Int): ReferenciaEntity?
+
     @Query(
         "SELECT COUNT(*) FROM referencia WHERE id_paciente = :idPaciente " +
                 "AND id_establecimiento_destino = :idDestino " +

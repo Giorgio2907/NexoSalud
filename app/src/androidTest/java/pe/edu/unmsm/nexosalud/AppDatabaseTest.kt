@@ -280,4 +280,21 @@ class AppDatabaseTest {
             // Esperado: la clave foránea a establecimiento hace su trabajo
         }
     }
+
+    @Test
+    fun buscarPorIdDevuelveLaReferenciaOnuloSiNoExiste() = runBlocking {
+        val (paciente, cmi, hospital) = prepararReferencias()
+        val dao = db.referenciaDao()
+        val id = dao.insertar(
+            ReferenciaEntity(
+                idPaciente = paciente,
+                idEstablecimientoOrigen = cmi,
+                idEstablecimientoDestino = hospital,
+                especialidadSolicitada = "Cardiología",
+                fecha = "2026-11-27T10:00:00"
+            )
+        ).toInt()
+        assertEquals("Cardiología", dao.buscarPorId(id)?.especialidadSolicitada)
+        assertNull(dao.buscarPorId(999))
+    }
 }

@@ -10,15 +10,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
@@ -76,6 +82,7 @@ fun DetallePacienteScreen(
     val mensajeReferencia by referenciaViewModel.mensaje.collectAsState()
     val avisoResumen = mensajeResumen
     val avisoReferencia = mensajeReferencia
+    val paquete by referenciaViewModel.paquete.collectAsState()
 
     LaunchedEffect(avisoResumen) {
         if (avisoResumen != null) {
@@ -90,7 +97,7 @@ fun DetallePacienteScreen(
         }
     }
 
-    val exito = listOfNotNull(avisoResumen, avisoReferencia).firstOrNull { !it.esError }
+    val aviso = listOfNotNull(avisoResumen, avisoReferencia).firstOrNull()
     val lista = resultado
 
     LazyColumn(
@@ -110,8 +117,13 @@ fun DetallePacienteScreen(
             else -> {
                 item { TarjetaPaciente(lista[0]) }
 
-                exito?.let { mensaje ->
-                    item { AvisoUi(texto = mensaje.texto, tipo = TipoAviso.EXITO) }
+                aviso?.let { mensaje ->
+                    item {
+                        AvisoUi(
+                            texto = mensaje.texto,
+                            tipo = if (mensaje.esError) TipoAviso.ERROR else TipoAviso.EXITO
+                        )
+                    }
                 }
 
                 // ----- Resúmenes clínicos -----
@@ -160,7 +172,7 @@ fun DetallePacienteScreen(
                         }
                     }
                 } else {
-                    items(resumenes, key = { it.datos.resumen.id }) { registro ->
+                    items(resumenes, key = { "resumen-${it.datos.resumen.id}" }) { registro ->
                         TarjetaResumen(registro)
                     }
                 }
@@ -213,8 +225,11 @@ fun DetallePacienteScreen(
                         }
                     }
                 } else {
-                    items(referencias, key = { it.referencia.id }) { vista ->
-                        TarjetaReferencia(vista)
+                    items(referencias, key = { "referencia-${it.referencia.id}" }) { vista ->
+                        TarjetaReferencia(
+                            vista = vista,
+                            onVerPaquete = { referenciaViewModel.verPaquete(vista.referencia.id) }
+                        )
                     }
                 }
             }
@@ -228,6 +243,29 @@ fun DetallePacienteScreen(
                     .height(48.dp)
             ) { Text("Volver a la lista") }
         }
+    }
+
+    paquete?.let { texto ->
+        AlertDialog(
+            onDismissRequest = referenciaViewModel::cerrarPaquete,
+            title = { Text("Paquete FHIR (Bundle document)") },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = texto,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = referenciaViewModel::cerrarPaquete) { Text("Cerrar") }
+            }
+        )
     }
 }
 
@@ -340,7 +378,7 @@ private fun TarjetaResumen(registro: ResumenConAlerta) {
 }
 
 @Composable
-private fun TarjetaReferencia(vista: ReferenciaVista) {
+private fun TarjetaReferencia(vista: ReferenciaVista, onVerPaquete: () -> Unit) {
     val esquema = MaterialTheme.colorScheme
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -371,6 +409,7 @@ private fun TarjetaReferencia(vista: ReferenciaVista) {
                 style = MaterialTheme.typography.labelMedium,
                 color = esquema.onSurfaceVariant
             )
+            TextButton(onClick = onVerPaquete) { Text("Ver paquete FHIR") }
         }
     }
 }

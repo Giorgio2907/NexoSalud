@@ -1,8 +1,5 @@
 package pe.edu.unmsm.nexosalud.servidor.servicio
 
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
 import pe.edu.unmsm.nexosalud.servidor.repositorio.ReferenciaRepositorio
@@ -33,9 +30,7 @@ class ReferenciaServicio(private val repositorio: ReferenciaRepositorio) {
             "La fecha debe estar en formato ISO 8601"
         }
 
-        require(esPaqueteFhir(request.paquete)) {
-            "El paquete clínico debe ser un Bundle FHIR de tipo document"
-        }
+        ValidadorPaqueteFhir.validar(request.paquete, codigo)
 
         return request.copy(
             origen = origen,
@@ -44,10 +39,6 @@ class ReferenciaServicio(private val repositorio: ReferenciaRepositorio) {
             fecha = fecha
         )
     }
-
-    private fun esPaqueteFhir(paquete: JsonObject): Boolean =
-        (paquete["resourceType"] as? JsonPrimitive)?.contentOrNull == "Bundle" &&
-            (paquete["type"] as? JsonPrimitive)?.contentOrNull == "document"
 
     private companion object {
         // La misma regla que aplica la app al registrar un paciente

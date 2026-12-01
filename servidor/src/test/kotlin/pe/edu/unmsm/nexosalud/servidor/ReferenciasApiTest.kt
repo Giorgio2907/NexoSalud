@@ -36,11 +36,14 @@ class ReferenciasApiTest {
         codigo: String = "PAC-0001",
         especialidad: String = "Cardiología",
         tipoPaquete: String = "document"
-    ) = """
-        {"idReferenciaOrigen":$id,"origen":"CMI El Progreso","codigoPaciente":"$codigo",
-         "especialidad":"$especialidad","fecha":"2026-11-27T10:00:00",
-         "paquete":{"resourceType":"Bundle","type":"$tipoPaquete","entry":[]}}
-    """.trimIndent()
+    ): String {
+        val paquete = paqueteValido(codigo)
+            .replace("\"type\":\"document\"", "\"type\":\"$tipoPaquete\"")
+        return """
+            {"idReferenciaOrigen":$id,"origen":"CMI El Progreso","codigoPaciente":"$codigo",
+             "especialidad":"$especialidad","fecha":"2026-11-27T10:00:00","paquete":$paquete}
+        """.trimIndent()
+    }
 
     // "environment { config = ... }" evita que la prueba cargue application.yaml
     // y los módulos se instalen dos veces
