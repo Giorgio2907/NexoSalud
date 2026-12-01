@@ -16,6 +16,8 @@ import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
 import pe.edu.unmsm.nexosalud.data.local.ReferenciaDao
 import pe.edu.unmsm.nexosalud.data.local.ReferenciaEntity
 import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionResponse
+import pe.edu.unmsm.nexosalud.data.remote.ReferenciaDetalleResponse
+import pe.edu.unmsm.nexosalud.data.remote.ReferenciaResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
 import pe.edu.unmsm.nexosalud.data.remote.Resultado
 import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
@@ -143,6 +145,11 @@ class FakeServidorApi : ServidorApi {
     var respuestaProbar: Resultado<String> = Resultado.Exito("OK")
     val recibidas = mutableListOf<Pair<String, ReferenciaRequest>>()
     val probadas = mutableListOf<String>()
+    var respuestaListar: Resultado<List<ReferenciaResponse>> = Resultado.Exito(emptyList())
+    var respuestaObtener: Resultado<ReferenciaDetalleResponse> =
+        Resultado.Error("Referencia no encontrada")
+    val listadas = mutableListOf<String>()
+    val obtenidas = mutableListOf<Pair<String, Int>>()
 
     override suspend fun enviarReferencia(
         direccion: String,
@@ -155,5 +162,18 @@ class FakeServidorApi : ServidorApi {
     override suspend fun probarConexion(direccion: String): Resultado<String> {
         probadas += direccion
         return respuestaProbar
+    }
+
+    override suspend fun listarReferencias(direccion: String): Resultado<List<ReferenciaResponse>> {
+        listadas += direccion
+        return respuestaListar
+    }
+
+    override suspend fun obtenerReferencia(
+        direccion: String,
+        id: Int
+    ): Resultado<ReferenciaDetalleResponse> {
+        obtenidas += direccion to id
+        return respuestaObtener
     }
 }

@@ -15,4 +15,8 @@ sealed class Routes(val ruta: String, val titulo: String) {
     object NuevaReferencia : Routes("paciente/{idPaciente}/referencia", "Nueva referencia") {
         fun crearRuta(id: Int) = "paciente/$id/referencia"
     }
+    object Recibidas : Routes("recibidas", "Recibidas")
+    object DetalleRecibida : Routes("recibida/{idServidor}", "Resumen") {
+        fun crearRuta(id: Int) = "recibida/$id"
+    }
 }

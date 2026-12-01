@@ -128,4 +128,39 @@ class KtorServidorApiTest {
         val resultado = api.probarConexion("http://10.0.2.2:8080")
         assertTrue(resultado is Resultado.Exito)
     }
+
+    private val referenciaJson =
+        """{"id":1,"idReferenciaOrigen":5,"origen":"CMI El Progreso",""" +
+            """"codigoPaciente":"PAC-0001","especialidad":"Cardiología","fecha":"2026-11-27T10:00:00",""" +
+            """"estado":"RECIBIDA","fechaRecepcion":"2026-11-27T10:01:00"}"""
+
+    @Test
+    fun listarReferenciasDevuelveLaLista() = runBlocking {
+        val api = api(HttpStatusCode.OK, "[$referenciaJson]")
+        val resultado = api.listarReferencias("http://10.0.2.2:8080")
+        assertTrue(resultado is Resultado.Exito)
+        assertEquals("PAC-0001", (resultado as Resultado.Exito).datos[0].codigoPaciente)
+    }
+
+    @Test
+    fun obtenerReferenciaDevuelveElDetalleConElPaquete() = runBlocking {
+        var recibida: HttpRequestData? = null
+        val api = api(
+            HttpStatusCode.OK,
+            """{"referencia":$referenciaJson,"paquete":{"resourceType":"Bundle"}}"""
+        ) { recibida = it }
+        val resultado = api.obtenerReferencia("http://10.0.2.2:8080", 7)
+        assertEquals("/api/referencias/7", recibida!!.url.encodedPath)
+        assertTrue(resultado is Resultado.Exito)
+        val datos = (resultado as Resultado.Exito).datos
+        assertEquals("Cardiología", datos.referencia.especialidad)
+        assertEquals("Bundle", datos.paquete["resourceType"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun unaReferenciaInexistenteDevuelveElMensajeDelServidor() = runBlocking {
+        val api = api(HttpStatusCode.NotFound, """{"mensaje":"Referencia no encontrada"}""")
+        val resultado = api.obtenerReferencia("http://10.0.2.2:8080", 99)
+        assertEquals(Resultado.Error("Referencia no encontrada"), resultado)
+    }
 }

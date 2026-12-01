@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -46,6 +47,9 @@ import pe.edu.unmsm.nexosalud.model.ResumenViewModel
 import pe.edu.unmsm.nexosalud.ui.screens.resumen.NuevoResumenScreen
 import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
 import pe.edu.unmsm.nexosalud.ui.screens.referencia.NuevaReferenciaScreen
+import pe.edu.unmsm.nexosalud.model.RecibidasViewModel
+import pe.edu.unmsm.nexosalud.ui.screens.recibidas.DetalleRecibidaScreen
+import pe.edu.unmsm.nexosalud.ui.screens.recibidas.RecibidasScreen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavigation(
@@ -54,6 +58,7 @@ fun AppNavigation(
     diagnosticoViewModel: DiagnosticoViewModel,
     resumenViewModel: ResumenViewModel,
     referenciaViewModel: ReferenciaViewModel,
+    recibidasViewModel: RecibidasViewModel,
     onCerrarSesion: () -> Unit
 ) {
     val navController = rememberNavController()
@@ -66,6 +71,8 @@ fun AppNavigation(
         Routes.Detalle.ruta -> Routes.Detalle.titulo
         Routes.NuevoResumen.ruta -> Routes.NuevoResumen.titulo
         Routes.NuevaReferencia.ruta -> Routes.NuevaReferencia.titulo
+        Routes.Recibidas.ruta -> Routes.Recibidas.titulo
+        Routes.DetalleRecibida.ruta -> Routes.DetalleRecibida.titulo
         else -> Routes.Inicio.titulo
     }
 
@@ -79,6 +86,7 @@ fun AppNavigation(
     val items = buildList {
         add(ItemBarra(Routes.Inicio, Icons.Default.Home))
         if (sesion.esCmi) add(ItemBarra(Routes.Pacientes, Icons.Default.People))
+        if (sesion.esHospital) add(ItemBarra(Routes.Recibidas, Icons.Default.Inbox))
         add(ItemBarra(Routes.Catalogo, Icons.Default.Description))
     }
 
@@ -117,6 +125,30 @@ fun AppNavigation(
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(Routes.Inicio.ruta) { InicioScreen(sesion, referenciaViewModel, onCerrarSesion) }
+
+            if (sesion.esHospital) {
+                composable(Routes.Recibidas.ruta) {
+                    RecibidasScreen(
+                        viewModel = recibidasViewModel,
+                        onAbrir = { id ->
+                            navController.navigate(Routes.DetalleRecibida.crearRuta(id))
+                        }
+                    )
+                }
+                composable(
+                    route = Routes.DetalleRecibida.ruta,
+                    arguments = listOf(
+                        navArgument("idServidor") { type = NavType.IntType }
+                    )
+                ) { backStackEntry ->
+                    val idServidor = backStackEntry.arguments?.getInt("idServidor") ?: 0
+                    DetalleRecibidaScreen(
+                        idServidor = idServidor,
+                        viewModel = recibidasViewModel,
+                        onVolver = { navController.popBackStack() }
+                    )
+                }
+            }
 
             if (sesion.esCmi) {
                 composable(Routes.Pacientes.ruta) {
@@ -209,7 +241,8 @@ private fun BottomBar(
                         (item.ruta == Routes.Pacientes &&
                                 (rutaActual == Routes.Detalle.ruta ||
                                         rutaActual == Routes.NuevoResumen.ruta ||
-                                        rutaActual == Routes.NuevaReferencia.ruta)),
+                                        rutaActual == Routes.NuevaReferencia.ruta)) ||
+                        (item.ruta == Routes.Recibidas && rutaActual == Routes.DetalleRecibida.ruta),
                 onClick = {
                     navController.navigate(item.ruta.ruta) {
                         popUpTo(navController.graph.findStartDestination().id) {

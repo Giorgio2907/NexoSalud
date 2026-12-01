@@ -21,6 +21,10 @@ interface ServidorApi {
     ): Resultado<ConfirmacionResponse>
 
     suspend fun probarConexion(direccion: String): Resultado<String>
+
+    suspend fun listarReferencias(direccion: String): Resultado<List<ReferenciaResponse>>
+
+    suspend fun obtenerReferencia(direccion: String, id: Int): Resultado<ReferenciaDetalleResponse>
 }
 
 class KtorServidorApi(private val client: HttpClient) : ServidorApi {
@@ -62,6 +66,30 @@ class KtorServidorApi(private val client: HttpClient) : ServidorApi {
         } catch (e: Exception) {
             registrar("Dirección inválida", e)
             Resultado.Error("La dirección del servidor no es válida")
+        }
+
+    override suspend fun listarReferencias(direccion: String): Resultado<List<ReferenciaResponse>> =
+        obtener(direccion, "/api/referencias")
+
+    override suspend fun obtenerReferencia(
+        direccion: String,
+        id: Int
+    ): Resultado<ReferenciaDetalleResponse> = obtener(direccion, "/api/referencias/$id")
+
+    // GET genérico: el tipo de respuesta lo decide quien llama
+    private suspend inline fun <reified T> obtener(direccion: String, ruta: String): Resultado<T> =
+        try {
+            val respuesta = client.get("${direccion.trimEnd('/')}$ruta")
+            if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<T>())
+            else Resultado.Error(mensajeDe(respuesta))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            registrar("Sin conexión con el servidor", e)
+            Resultado.Error(SIN_CONEXION)
+        } catch (e: Exception) {
+            registrar("Respuesta inesperada", e)
+            Resultado.Error("Respuesta inesperada del servidor")
         }
 
     // Si el servidor mandó un ErrorResponse, se muestra su mensaje

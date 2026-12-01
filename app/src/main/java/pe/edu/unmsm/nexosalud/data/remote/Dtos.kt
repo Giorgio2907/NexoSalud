@@ -23,3 +23,21 @@ data class ConfirmacionResponse(
 
 @Serializable
 data class ErrorResponse(val mensaje: String = "")
+
+@Serializable
+data class ReferenciaResponse(
+    val id: Int = 0,
+    val idReferenciaOrigen: Int = 0,
+    val origen: String = "",
+    val codigoPaciente: String = "",
+    val especialidad: String = "",
+    val fecha: String = "",
+    val estado: String = "",
+    val fechaRecepcion: String = ""
+)
+
+@Serializable
+data class ReferenciaDetalleResponse(
+    val referencia: ReferenciaResponse = ReferenciaResponse(),
+    val paquete: JsonObject = JsonObject(emptyMap())
+)

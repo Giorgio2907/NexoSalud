@@ -20,6 +20,7 @@ import pe.edu.unmsm.nexosalud.ui.theme.NexoSaludTheme
 import javax.inject.Inject
 import pe.edu.unmsm.nexosalud.model.ResumenViewModel
 import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
+import pe.edu.unmsm.nexosalud.model.RecibidasViewModel
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
     private val diagnosticoViewModel: DiagnosticoViewModel by viewModels()
     private val resumenViewModel: ResumenViewModel by viewModels()
     private val referenciaViewModel: ReferenciaViewModel by viewModels()
+    private val recibidasViewModel: RecibidasViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,10 +53,12 @@ class MainActivity : ComponentActivity() {
                         diagnosticoViewModel = diagnosticoViewModel,
                         resumenViewModel = resumenViewModel,
                         referenciaViewModel = referenciaViewModel,
+                        recibidasViewModel = recibidasViewModel,
                         onCerrarSesion = {
                             pacienteViewModel.mensajeMostrado()
                             resumenViewModel.reiniciar()
                             referenciaViewModel.reiniciar()
+                            recibidasViewModel.limpiar()
                             authViewModel.cerrarSesion()
                         }
                     )
