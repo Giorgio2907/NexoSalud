@@ -43,6 +43,43 @@ class AutorizacionViewModel @Inject constructor(
     private val _guardando = MutableStateFlow(false)
     val guardando: StateFlow<Boolean> = _guardando.asStateFlow()
 
+    private val _revocando = MutableStateFlow<Int?>(null)
+    val revocando: StateFlow<Int?> = _revocando.asStateFlow()
+
+    // Se llama al abrir la app y al entrar al detalle de un paciente
+    fun actualizarVencimientos() {
+        viewModelScope.launch {
+            try {
+                repository.vencerCaducadas()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AUTORIZACION", "Error al actualizar vencimientos", e)
+            }
+        }
+    }
+
+    fun revocar(idAutorizacion: Int, alExito: () -> Unit) {
+        if (_revocando.value != null) return
+        viewModelScope.launch {
+            _revocando.value = idAutorizacion
+            try {
+                repository.revocar(idAutorizacion)
+                _mensaje.value = MensajeUi("Autorización revocada", esError = false)
+                alExito()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                _mensaje.value = MensajeUi(e.message ?: "Dato inválido", esError = true)
+            } catch (e: Exception) {
+                Log.e("AUTORIZACION", "Error al revocar", e)
+                _mensaje.value = MensajeUi("No se pudo revocar la autorización", esError = true)
+            } finally {
+                _revocando.value = null
+            }
+        }
+    }
+
     fun autorizacionesDe(idPaciente: Int): Flow<List<AutorizacionVista>> =
         repository.listarPorPaciente(idPaciente)
 

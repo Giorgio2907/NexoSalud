@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -93,8 +94,14 @@ fun DetallePacienteScreen(
     val flujoAutorizaciones =
         remember(idPaciente) { autorizacionViewModel.autorizacionesDe(idPaciente) }
     val autorizaciones by flujoAutorizaciones.collectAsState(initial = emptyList())
+    val revocandoId by autorizacionViewModel.revocando.collectAsState()
+    var idPorRevocar by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    // Al entrar al detalle se guardan como vencidas las que ya pasaron su fecha de fin
+    LaunchedEffect(idPaciente) { autorizacionViewModel.actualizarVencimientos() }
     val mensajeAutorizacion by autorizacionViewModel.mensaje.collectAsState()
-    val avisoAutorizacion = mensajeAutorizacion
+    // Arriba solo se ven los avisos de éxito; los errores de revocar salen dentro del diálogo
+    val avisoAutorizacion = mensajeAutorizacion?.takeIf { !it.esError }
     LaunchedEffect(avisoAutorizacion) {
         if (avisoAutorizacion != null) {
             delay(4000)
@@ -251,7 +258,14 @@ fun DetallePacienteScreen(
                     }
                 } else {
                     items(autorizaciones, key = { "autorizacion-${it.autorizacion.id}" }) { vista ->
-                        TarjetaAutorizacion(vista)
+                        TarjetaAutorizacion(
+                            vista = vista,
+                            bloqueado = revocandoId != null,
+                            onRevocar = {
+                                autorizacionViewModel.mensajeMostrado()
+                                idPorRevocar = vista.autorizacion.id
+                            }
+                        )
                     }
                 }
 
@@ -386,6 +400,53 @@ fun DetallePacienteScreen(
             },
             confirmButton = {
                 TextButton(onClick = referenciaViewModel::cerrarResultadoEnvio) { Text("Aceptar") }
+            }
+        )
+    }
+
+    val porRevocar = autorizaciones.firstOrNull { it.autorizacion.id == idPorRevocar }
+    if (porRevocar != null) {
+        val errorRevocacion = mensajeAutorizacion?.takeIf { it.esError }
+        AlertDialog(
+            onDismissRequest = {
+                if (revocandoId == null) {
+                    idPorRevocar = null
+                    autorizacionViewModel.mensajeMostrado()
+                }
+            },
+            title = { Text("¿Revocar la autorización?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Se revocará la autorización otorgada a ${porRevocar.nombreHospital}. " +
+                            "Esta acción no se puede deshacer: para volver a autorizar habrá " +
+                            "que registrar una nueva"
+                    )
+                    errorRevocacion?.let { AvisoUi(texto = it.texto, tipo = TipoAviso.ERROR) }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        autorizacionViewModel.revocar(porRevocar.autorizacion.id) {
+                            idPorRevocar = null
+                        }
+                    },
+                    enabled = revocandoId == null,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = esquema.error,
+                        contentColor = esquema.onError
+                    )
+                ) { Text(if (revocandoId != null) "Revocando..." else "Revocar") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        idPorRevocar = null
+                        autorizacionViewModel.mensajeMostrado()
+                    },
+                    enabled = revocandoId == null
+                ) { Text("Cancelar") }
             }
         )
     }
@@ -553,7 +614,11 @@ private fun TarjetaReferencia(
 }
 
 @Composable
-private fun TarjetaAutorizacion(vista: AutorizacionVista) {
+private fun TarjetaAutorizacion(
+    vista: AutorizacionVista,
+    bloqueado: Boolean,
+    onRevocar: () -> Unit
+) {
     val esquema = MaterialTheme.colorScheme
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -585,6 +650,26 @@ private fun TarjetaAutorizacion(vista: AutorizacionVista) {
                 style = MaterialTheme.typography.labelMedium,
                 color = esquema.onSurfaceVariant
             )
+            vista.diasRestantes?.let { dias ->
+                Text(
+                    textoVencimiento(dias),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = esquema.primary
+                )
+            }
+            if (vista.estado == EstadoAutorizacion.VIGENTE) {
+                TextButton(
+                    onClick = onRevocar,
+                    enabled = !bloqueado,
+                    colors = ButtonDefaults.textButtonColors(contentColor = esquema.error)
+                ) { Text("Revocar") }
+            }
         }
     }
+}
+
+private fun textoVencimiento(dias: Long): String = when (dias) {
+    0L -> "Vence hoy"
+    1L -> "Vence en 1 día"
+    else -> "Vence en $dias días"
 }

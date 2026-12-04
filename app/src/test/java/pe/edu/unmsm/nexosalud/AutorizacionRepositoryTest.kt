@@ -198,4 +198,102 @@ class AutorizacionRepositoryTest {
         assertEquals(EstadoAutorizacion.VENCIDA, vista.estado)
         assertEquals(EstadoAutorizacion.VIGENTE, vista.autorizacion.estado)
     }
+
+    @Test
+    fun revocaUnaAutorizacionVigente() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 30, true, ahora).toInt()
+
+        repository.revocar(id, ahora.plusDays(1))
+
+        val vista = guardadas(ahora.plusDays(1)).single()
+        assertEquals(EstadoAutorizacion.REVOCADA, vista.estado)
+        assertEquals(null, vista.diasRestantes)
+    }
+
+    @Test
+    fun unaRevocadaNoSePuedeRevocarDeNuevo() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 30, true, ahora).toInt()
+        repository.revocar(id, ahora.plusDays(1))
+
+        val error = errorDe { repository.revocar(id, ahora.plusDays(2)) }
+
+        assertEquals("La autorización ya fue revocada", error)
+    }
+
+    @Test
+    fun unaVencidaNoSePuedeRevocarAunqueSigaGuardadaComoVigente() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 7, true, ahora).toInt()
+
+        val error = errorDe { repository.revocar(id, ahora.plusDays(8)) }
+
+        assertEquals("La autorización ya venció", error)
+    }
+
+    @Test
+    fun rechazaRevocarUnaAutorizacionInexistente() = runBlocking {
+        entrarComoCmi()
+
+        val error = errorDe { repository.revocar(9999, ahora) }
+
+        assertEquals("La autorización no existe", error)
+    }
+
+    @Test
+    fun elPersonalDelHospitalNoPuedeRevocar() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 30, true, ahora).toInt()
+        auth.iniciarSesion("admin.hospital", "Clave123!")
+
+        val error = errorDe { repository.revocar(id, ahora.plusDays(1)) }
+
+        assertEquals("Solo el personal del CMI revoca autorizaciones", error)
+        assertEquals(EstadoAutorizacion.VIGENTE, guardadas(ahora.plusDays(1)).single().estado)
+    }
+
+    @Test
+    fun sinSesionNoSePuedeRevocar() = runBlocking {
+        val error = errorDe { repository.revocar(1, ahora) }
+
+        assertEquals("Inicie sesión para continuar", error)
+    }
+
+    @Test
+    fun elBarridoMarcaComoVencidasSoloLasQueYaPasaronSuFechaFin() = runBlocking {
+        entrarComoCmi()
+        repository.registrar(idPaciente, idHospital, 7, true, ahora)
+        repository.registrar(idPaciente, idOtroHospital, 90, true, ahora)
+
+        val cambiadas = repository.vencerCaducadas(ahora.plusDays(10))
+
+        assertEquals(1, cambiadas)
+        val guardado = guardadas(ahora.plusDays(10))
+            .associate { it.nombreHospital to it.autorizacion.estado }
+        assertEquals(EstadoAutorizacion.VENCIDA, guardado["Hospital Bernales"])
+        assertEquals(EstadoAutorizacion.VIGENTE, guardado["Otro Hospital"])
+    }
+
+    @Test
+    fun despuesDeRevocarSePuedeRegistrarUnaNueva() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 30, true, ahora).toInt()
+        repository.revocar(id, ahora.plusDays(1))
+
+        repository.registrar(idPaciente, idHospital, 30, true, ahora.plusDays(2))
+
+        val estados = guardadas(ahora.plusDays(2)).map { it.estado }
+        assertEquals(listOf(EstadoAutorizacion.VIGENTE, EstadoAutorizacion.REVOCADA), estados)
+    }
+
+    @Test
+    fun laVistaIncluyeLosDiasRestantes() = runBlocking {
+        entrarComoCmi()
+        repository.registrar(idPaciente, idHospital, 30, true, ahora)
+
+        val vista = guardadas(ahora.plusDays(10)).single()
+
+        assertEquals(20L, vista.diasRestantes)
+    }
 }

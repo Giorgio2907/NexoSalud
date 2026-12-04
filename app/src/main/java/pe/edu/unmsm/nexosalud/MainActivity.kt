@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         lifecycleScope.launch { sembrador.sembrarSiHaceFalta() }
+        autorizacionViewModel.actualizarVencimientos()
 
         enableEdgeToEdge()
         setContent {

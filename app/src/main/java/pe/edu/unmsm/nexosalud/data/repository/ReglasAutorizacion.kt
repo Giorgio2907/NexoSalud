@@ -2,6 +2,7 @@ package pe.edu.unmsm.nexosalud.data.repository
 
 import pe.edu.unmsm.nexosalud.data.local.AutorizacionEntity
 import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
+import java.time.Duration
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -35,4 +36,13 @@ object ReglasAutorizacion {
 
     fun estaVigente(autorizacion: AutorizacionEntity, ahora: LocalDateTime): Boolean =
         estadoEfectivo(autorizacion, ahora) == EstadoAutorizacion.VIGENTE
+
+    // Días que le quedan a una autorización vigente, redondeados hacia arriba.
+    // Es nulo si ya no rige.
+    fun diasRestantes(autorizacion: AutorizacionEntity, ahora: LocalDateTime): Long? {
+        if (!estaVigente(autorizacion, ahora)) return null
+        val fin = LocalDateTime.parse(autorizacion.fechaFin)
+        val segundos = Duration.between(ahora, fin).seconds
+        return (segundos + 86_399) / 86_400
+    }
 }

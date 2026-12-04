@@ -18,7 +18,8 @@ import javax.inject.Inject
 data class AutorizacionVista(
     val autorizacion: AutorizacionEntity,
     val nombreHospital: String,
-    val estado: String          // el estado real hoy, que puede diferir del guardado
+    val estado: String,          // el estado real hoy, que puede diferir del guardado
+    val diasRestantes: Long?     // solo si está vigente
 )
 
 class AutorizacionRepository @Inject constructor(
@@ -48,13 +49,45 @@ class AutorizacionRepository @Inject constructor(
                     nombreHospital = establecimientos
                         .firstOrNull { it.id == a.idEstablecimientoAutorizado }?.nombre
                         ?: "Establecimiento ${a.idEstablecimientoAutorizado}",
-                    estado = ReglasAutorizacion.estadoEfectivo(a, momento)
+                    estado = ReglasAutorizacion.estadoEfectivo(a, momento),
+                    diasRestantes = ReglasAutorizacion.diasRestantes(a, momento)
                 )
             }
         }.catch { e ->
             Log.e("ROOM", "Error al listar autorizaciones", e)
             emit(emptyList())
         }
+
+    // Vencimiento automático: guarda como VENCIDAS las vigentes que ya pasaron su fecha de fin
+    suspend fun vencerCaducadas(ahora: LocalDateTime = LocalDateTime.now()): Int =
+        autorizacionDao.vencerCaducadas(
+            ReglasAutorizacion.aIso(ahora),
+            EstadoAutorizacion.VIGENTE,
+            EstadoAutorizacion.VENCIDA
+        )
+
+    suspend fun revocar(idAutorizacion: Int, ahora: LocalDateTime = LocalDateTime.now()) {
+        val sesion = auth.sesion.value
+            ?: throw IllegalArgumentException("Inicie sesión para continuar")
+        require(sesion.esCmi) { "Solo el personal del CMI revoca autorizaciones" }
+
+        val autorizacion = autorizacionDao.buscarPorId(idAutorizacion)
+            ?: throw IllegalArgumentException("La autorización no existe")
+
+        // Se decide con el estado real de hoy, no con lo guardado
+        when (ReglasAutorizacion.estadoEfectivo(autorizacion, ahora)) {
+            EstadoAutorizacion.REVOCADA ->
+                throw IllegalArgumentException("La autorización ya fue revocada")
+            EstadoAutorizacion.VENCIDA ->
+                throw IllegalArgumentException("La autorización ya venció")
+        }
+
+        require(
+            autorizacionDao.cambiarEstado(
+                autorizacion.id, EstadoAutorizacion.VIGENTE, EstadoAutorizacion.REVOCADA
+            ) == 1
+        ) { "No se pudo revocar la autorización" }
+    }
 
     suspend fun registrar(
         idPaciente: Int,

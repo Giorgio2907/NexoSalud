@@ -2,6 +2,7 @@ package pe.edu.unmsm.nexosalud
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pe.edu.unmsm.nexosalud.data.local.AutorizacionEntity
@@ -78,5 +79,36 @@ class ReglasAutorizacionTest {
         assertTrue(ReglasAutorizacion.esDuracionValida(30))
         assertFalse(ReglasAutorizacion.esDuracionValida(31))
         assertFalse(ReglasAutorizacion.esDuracionValida(0))
+    }
+
+    @Test
+    fun losDiasRestantesDeUnaRecienCreadaSonSuDuracion() {
+        assertEquals(30L, ReglasAutorizacion.diasRestantes(autorizacion(dias = 30), inicio))
+    }
+
+    @Test
+    fun losDiasRestantesDisminuyenConElPasoDelTiempo() {
+        val a = autorizacion(dias = 30)
+
+        assertEquals(20L, ReglasAutorizacion.diasRestantes(a, inicio.plusDays(10)))
+    }
+
+    @Test
+    fun losDiasRestantesRedondeanHaciaArribaYEnLaFechaFinSonCero() {
+        val a = autorizacion(dias = 30)
+        val fin = inicio.plusDays(30)
+
+        assertEquals(0L, ReglasAutorizacion.diasRestantes(a, fin))
+        assertEquals(1L, ReglasAutorizacion.diasRestantes(a, fin.minusSeconds(1)))
+    }
+
+    @Test
+    fun losDiasRestantesSonNulosSiYaNoEstaVigente() {
+        assertNull(
+            ReglasAutorizacion.diasRestantes(autorizacion(estado = EstadoAutorizacion.REVOCADA), inicio)
+        )
+        assertNull(
+            ReglasAutorizacion.diasRestantes(autorizacion(dias = 30), inicio.plusDays(31))
+        )
     }
 }
