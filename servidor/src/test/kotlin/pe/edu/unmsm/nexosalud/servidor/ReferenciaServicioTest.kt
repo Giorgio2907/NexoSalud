@@ -6,6 +6,7 @@ import kotlinx.serialization.json.jsonObject
 import pe.edu.unmsm.nexosalud.servidor.modelo.AutorizacionRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
+import pe.edu.unmsm.nexosalud.servidor.modelo.RevocacionRequest
 import pe.edu.unmsm.nexosalud.servidor.repositorio.ReferenciaRepositorio
 import pe.edu.unmsm.nexosalud.servidor.servicio.ReferenciaServicio
 import java.time.LocalDateTime
@@ -106,5 +107,21 @@ class ReferenciaServicioTest {
         val resultado = servicio.recibir(valida(autorizacion(estado = "REVOCADA")), ahora)
 
         assertEquals(Recepcion.SinAutorizacion, resultado)
+    }
+
+    @Test
+    fun rechazaRevocarSinOrigen() = runBlocking {
+        assertFailsWith<IllegalArgumentException> {
+            servicio.revocar(RevocacionRequest(origen = " ", idAutorizacionOrigen = 1))
+        }
+        Unit
+    }
+
+    @Test
+    fun rechazaRevocarConUnIdentificadorNoPositivo() = runBlocking {
+        assertFailsWith<IllegalArgumentException> {
+            servicio.revocar(RevocacionRequest(origen = "CMI El Progreso", idAutorizacionOrigen = 0))
+        }
+        Unit
     }
 }

@@ -22,6 +22,8 @@ import pe.edu.unmsm.nexosalud.data.remote.ReferenciaDetalleResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
 import pe.edu.unmsm.nexosalud.data.remote.Resultado
+import pe.edu.unmsm.nexosalud.data.remote.RevocacionRequest
+import pe.edu.unmsm.nexosalud.data.remote.RevocacionResponse
 import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
 class FakeUsuarioDao : UsuarioDao {
     private val usuarios = mutableListOf<UsuarioEntity>()
@@ -152,6 +154,17 @@ class FakeServidorApi : ServidorApi {
         Resultado.Error("Referencia no encontrada")
     val listadas = mutableListOf<String>()
     val obtenidas = mutableListOf<Pair<String, Int>>()
+    var respuestaRevocar: Resultado<RevocacionResponse> =
+        Resultado.Exito(RevocacionResponse(1, "Autorización revocada en el hospital"))
+    val revocadas = mutableListOf<Pair<String, RevocacionRequest>>()
+
+    override suspend fun revocarAutorizacion(
+        direccion: String,
+        request: RevocacionRequest
+    ): Resultado<RevocacionResponse> {
+        revocadas += direccion to request
+        return respuestaRevocar
+    }
 
     override suspend fun enviarReferencia(
         direccion: String,
@@ -225,4 +238,10 @@ class FakeAutorizacionDao : AutorizacionDao {
         }
         return cambiados
     }
+
+    override suspend fun listarRevocadasVigentes(
+        revocada: String,
+        ahora: String
+    ): List<AutorizacionEntity> =
+        datos.value.filter { it.estado == revocada && it.fechaFin >= ahora }.sortedBy { it.id }
 }

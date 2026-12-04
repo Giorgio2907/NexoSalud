@@ -16,6 +16,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import pe.edu.unmsm.nexosalud.servidor.database.DatabaseFactory
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.sql.update
+import pe.edu.unmsm.nexosalud.servidor.database.ReferenciaRecibidaTabla
+import kotlin.test.assertFalse
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReglasAutorizacion
 import java.time.format.DateTimeFormatter
 import java.io.File
@@ -75,6 +80,14 @@ class ReferenciasApiTest {
             contentType(ContentType.Application.Json)
             setBody(json)
         }
+
+    private suspend fun ApplicationTestBuilder.revocar(
+        origen: String = "CMI El Progreso",
+        id: Int = 1
+    ) = client.post("/api/autorizaciones/revocar") {
+        contentType(ContentType.Application.Json)
+        setBody("""{"origen":"$origen","idAutorizacionOrigen":$id}""")
+    }
 
     private fun idServidorDe(texto: String): Int =
         Json.parseToJsonElement(texto).jsonObject["idServidor"]!!.jsonPrimitive.int
@@ -213,5 +226,83 @@ class ReferenciasApiTest {
         val detalle = Json.parseToJsonElement(client.get("/api/referencias/$id").bodyAsText())
             .jsonObject["referencia"]!!.jsonObject
         assertEquals(2, detalle["autorizacionId"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun consultarConUnaAutorizacionVencidaResponde403SinEntregarElPaquete() = probar {
+        val id = idServidorDe(enviar(cuerpo()).bodyAsText())
+        // Se simula el paso del tiempo: la fecha de fin queda en el pasado
+        transaction {
+            ReferenciaRecibidaTabla.update({ ReferenciaRecibidaTabla.id eq id }) {
+                it[ReferenciaRecibidaTabla.autorizacionFin] = fecha(-1)
+            }
+        }
+
+        val respuesta = client.get("/api/referencias/$id")
+
+        assertEquals(HttpStatusCode.Forbidden, respuesta.status)
+        assertFalse(respuesta.bodyAsText().contains("resourceType"))
+    }
+
+    @Test
+    fun laRevocacionCortaElAccesoDelHospital() = probar {
+        val id = idServidorDe(enviar(cuerpo()).bodyAsText())
+        assertEquals(HttpStatusCode.OK, client.get("/api/referencias/$id").status)
+
+        val revocacion = revocar(id = 1)
+
+        assertEquals(HttpStatusCode.OK, revocacion.status)
+        assertEquals(HttpStatusCode.Forbidden, client.get("/api/referencias/$id").status)
+    }
+
+    @Test
+    fun revocarDosVecesEsSeguro() = probar {
+        enviar(cuerpo())
+
+        assertEquals(HttpStatusCode.OK, revocar(id = 1).status)
+        assertEquals(HttpStatusCode.OK, revocar(id = 1).status)
+    }
+
+    @Test
+    fun revocarUnaAutorizacionSinReferenciasResponde200ConCero() = probar {
+        val respuesta = revocar(id = 99)
+
+        assertEquals(HttpStatusCode.OK, respuesta.status)
+        val afectadas = Json.parseToJsonElement(respuesta.bodyAsText())
+            .jsonObject["afectadas"]!!.jsonPrimitive.int
+        assertEquals(0, afectadas)
+    }
+
+    @Test
+    fun revocarConDatosInvalidosResponde400() = probar {
+        val respuesta = client.post("/api/autorizaciones/revocar") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"origen":"","idAutorizacionOrigen":0}""")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, respuesta.status)
+    }
+
+    @Test
+    fun unReintentoConLaAutorizacionYaRevocadaSigueDenegado() = probar {
+        enviar(cuerpo())
+        revocar(id = 1)
+
+        val reintento = enviar(cuerpo())
+
+        assertEquals(HttpStatusCode.Forbidden, reintento.status)
+    }
+
+    @Test
+    fun laListaMuestraElEstadoRevocadoDeLaAutorizacion() = probar {
+        enviar(cuerpo())
+        revocar(id = 1)
+
+        val lista = Json.parseToJsonElement(client.get("/api/referencias").bodyAsText()).jsonArray
+
+        assertEquals(
+            "REVOCADA",
+            lista[0].jsonObject["autorizacionEstado"]!!.jsonPrimitive.content
+        )
     }
 }

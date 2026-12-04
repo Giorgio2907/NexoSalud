@@ -22,6 +22,7 @@ import pe.edu.unmsm.nexosalud.data.remote.AutorizacionRequest
 import pe.edu.unmsm.nexosalud.data.remote.HttpClienteFormat
 import pe.edu.unmsm.nexosalud.data.remote.KtorServidorApi
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
+import pe.edu.unmsm.nexosalud.data.remote.RevocacionRequest
 import pe.edu.unmsm.nexosalud.data.remote.Resultado
 import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
 import java.net.ConnectException
@@ -179,6 +180,33 @@ class KtorServidorApiTest {
 
         val resultado = api.enviarReferencia("http://10.0.2.2:8080", solicitud)
 
-        assertEquals(Resultado.Error("La autorización del paciente no está vigente"), resultado)
+        assertEquals(
+            Resultado.Error("La autorización del paciente no está vigente", denegado = true),
+            resultado
+        )
+    }
+
+    @Test
+    fun revocarAutorizacionUsaPostYDevuelveLasAfectadas() = runBlocking {
+        var recibida: HttpRequestData? = null
+        val api = api(HttpStatusCode.OK, """{"afectadas":2,"mensaje":"ok"}""") { recibida = it }
+
+        val resultado = api.revocarAutorizacion(
+            "http://10.0.2.2:8080/", RevocacionRequest("CMI El Progreso", 3)
+        )
+
+        assertEquals(HttpMethod.Post, recibida!!.method)
+        assertEquals("/api/autorizaciones/revocar", recibida!!.url.encodedPath)
+        assertEquals(2, (resultado as Resultado.Exito).datos.afectadas)
+    }
+
+    @Test
+    fun revocarSinConexionDevuelveError() = runBlocking {
+        val motor = MockEngine { throw ConnectException("Conexión rechazada") }
+        val api = KtorServidorApi(HttpClienteFormat.crear(motor))
+
+        val resultado = api.revocarAutorizacion("http://10.0.2.2:8080", RevocacionRequest("CMI", 1))
+
+        assertEquals(Resultado.Error("No se pudo conectar con el servidor"), resultado)
     }
 }

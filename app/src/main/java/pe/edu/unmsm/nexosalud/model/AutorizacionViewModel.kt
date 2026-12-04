@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pe.edu.unmsm.nexosalud.data.repository.AutorizacionRepository
 import pe.edu.unmsm.nexosalud.data.repository.AutorizacionVista
+import pe.edu.unmsm.nexosalud.data.repository.ResultadoRevocacion
 import javax.inject.Inject
 
 data class BorradorAutorizacion(
@@ -46,6 +47,9 @@ class AutorizacionViewModel @Inject constructor(
     private val _revocando = MutableStateFlow<Int?>(null)
     val revocando: StateFlow<Int?> = _revocando.asStateFlow()
 
+    private val _resultadoRevocacion = MutableStateFlow<MensajeUi?>(null)
+    val resultadoRevocacion: StateFlow<MensajeUi?> = _resultadoRevocacion.asStateFlow()
+
     // Se llama al abrir la app y al entrar al detalle de un paciente
     fun actualizarVencimientos() {
         viewModelScope.launch {
@@ -64,9 +68,23 @@ class AutorizacionViewModel @Inject constructor(
         viewModelScope.launch {
             _revocando.value = idAutorizacion
             try {
-                repository.revocar(idAutorizacion)
-                _mensaje.value = MensajeUi("Autorización revocada", esError = false)
-                alExito()
+                when (val resultado = repository.revocar(idAutorizacion)) {
+                    ResultadoRevocacion.Completa -> {
+                        _mensaje.value = MensajeUi("Autorización revocada", esError = false)
+                        alExito()
+                    }
+                    is ResultadoRevocacion.SoloLocal -> {
+                        // La revocación SÍ quedó guardada; lo pendiente es avisar al hospital
+                        _resultadoRevocacion.value = MensajeUi(
+                            "La autorización quedó revocada en el CMI, pero no se pudo avisar " +
+                                "al hospital (${resultado.motivo}). Mientras no se le avise, " +
+                                "podría seguir viéndola hasta que venza. Se reintentará al abrir " +
+                                "la app y al entrar al detalle de un paciente",
+                            esError = true
+                        )
+                        alExito()
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalArgumentException) {
@@ -78,6 +96,23 @@ class AutorizacionViewModel @Inject constructor(
                 _revocando.value = null
             }
         }
+    }
+
+    // Reintenta avisar al hospital las revocaciones que quedaron pendientes
+    fun sincronizarRevocaciones() {
+        viewModelScope.launch {
+            try {
+                repository.avisarRevocacionesPendientes()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AUTORIZACION", "Error al sincronizar revocaciones", e)
+            }
+        }
+    }
+
+    fun cerrarResultadoRevocacion() {
+        _resultadoRevocacion.value = null
     }
 
     fun autorizacionesDe(idPaciente: Int): Flow<List<AutorizacionVista>> =
@@ -101,6 +136,7 @@ class AutorizacionViewModel @Inject constructor(
     fun reiniciar() {
         _borrador.value = BorradorAutorizacion()
         _mensaje.value = null
+        _resultadoRevocacion.value = null
     }
 
     fun mensajeMostrado() {

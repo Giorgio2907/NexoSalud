@@ -97,8 +97,13 @@ fun DetallePacienteScreen(
     val revocandoId by autorizacionViewModel.revocando.collectAsState()
     var idPorRevocar by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    // Al entrar al detalle se guardan como vencidas las que ya pasaron su fecha de fin
-    LaunchedEffect(idPaciente) { autorizacionViewModel.actualizarVencimientos() }
+    // Al entrar al detalle: se guardan como vencidas las caducadas
+    // y se reintenta avisar al hospital las revocaciones pendientes
+    LaunchedEffect(idPaciente) {
+        autorizacionViewModel.actualizarVencimientos()
+        autorizacionViewModel.sincronizarRevocaciones()
+    }
+    val resultadoRevocacion by autorizacionViewModel.resultadoRevocacion.collectAsState()
     val mensajeAutorizacion by autorizacionViewModel.mensaje.collectAsState()
     // Arriba solo se ven los avisos de éxito; los errores de revocar salen dentro del diálogo
     val avisoAutorizacion = mensajeAutorizacion?.takeIf { !it.esError }
@@ -454,6 +459,19 @@ fun DetallePacienteScreen(
                     },
                     enabled = revocandoId == null
                 ) { Text("Cancelar") }
+            }
+        )
+    }
+
+    resultadoRevocacion?.let { resultado ->
+        AlertDialog(
+            onDismissRequest = autorizacionViewModel::cerrarResultadoRevocacion,
+            title = { Text("Revocación pendiente de aviso") },
+            text = { AvisoUi(texto = resultado.texto, tipo = TipoAviso.ERROR) },
+            confirmButton = {
+                TextButton(onClick = autorizacionViewModel::cerrarResultadoRevocacion) {
+                    Text("Entendido")
+                }
             }
         )
     }

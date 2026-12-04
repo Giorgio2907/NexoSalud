@@ -441,4 +441,23 @@ class AppDatabaseTest {
             // Esperado: la clave foránea a paciente hace su trabajo
         }
     }
+
+    @Test
+    fun listarRevocadasVigentesDevuelveSoloLasRevocadasQueTodaviaRigen() = runBlocking {
+        val (paciente, hospital, usuario) = prepararAutorizaciones()
+        val dao = db.autorizacionDao()
+        val futura = dao.insertar(
+            autorizacion(paciente, hospital, usuario, "2026-12-27T10:00:00", EstadoAutorizacion.REVOCADA)
+        ).toInt()
+        dao.insertar(
+            autorizacion(paciente, hospital, usuario, "2026-11-01T10:00:00", EstadoAutorizacion.REVOCADA)
+        )
+        dao.insertar(autorizacion(paciente, hospital, usuario, "2026-12-27T10:00:00"))
+
+        val pendientes = dao.listarRevocadasVigentes(
+            EstadoAutorizacion.REVOCADA, "2026-11-28T00:00:00"
+        )
+
+        assertEquals(listOf(futura), pendientes.map { it.id })
+    }
 }

@@ -40,4 +40,11 @@ interface AutorizacionDao {
     // Vencimiento automático: las vigentes que ya pasaron su fecha de fin
     @Query("UPDATE autorizacion SET estado = :vencida WHERE estado = :vigente AND fecha_fin < :ahora")
     suspend fun vencerCaducadas(ahora: String, vigente: String, vencida: String): Int
+
+    // Revocadas cuyo acceso podría seguir abierto en el hospital: las que aún no pasan su fecha de fin
+    @Query(
+        "SELECT * FROM autorizacion WHERE estado = :revocada AND fecha_fin >= :ahora " +
+            "ORDER BY id_autorizacion"
+    )
+    suspend fun listarRevocadasVigentes(revocada: String, ahora: String): List<AutorizacionEntity>
 }

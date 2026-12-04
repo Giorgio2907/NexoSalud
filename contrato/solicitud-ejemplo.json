@@ -20,7 +20,7 @@
         "timestamp": "2026-11-27T09:00:00-05:00",
         "entry": [
             {
-                "fullUrl": "urn:uuid:26aa8ba3-3d80-3b47-9d3b-0fa46c9e5dfd",
+                "fullUrl": "urn:uuid:191f10b4-437b-8910-8279-25abb4ca6511",
                 "resource": {
                     "resourceType": "Composition",
                     "status": "final",
@@ -34,17 +34,17 @@
                         ]
                     },
                     "subject": {
-                        "reference": "urn:uuid:69040500-42e8-36ed-a6ba-6003ec059381"
+                        "reference": "urn:uuid:29c89a84-4e5b-8b02-b3ea-5eb133d57178"
                     },
                     "date": "2026-11-27T09:00:00-05:00",
                     "author": [
                         {
-                            "reference": "urn:uuid:49444819-2bd3-3f7c-8eb7-dd31999b1de6"
+                            "reference": "urn:uuid:fb38bf14-d4d4-8a0c-9a69-42180aaa0fc7"
                         }
                     ],
                     "title": "Resumen clínico del paciente",
                     "custodian": {
-                        "reference": "urn:uuid:49444819-2bd3-3f7c-8eb7-dd31999b1de6"
+                        "reference": "urn:uuid:fb38bf14-d4d4-8a0c-9a69-42180aaa0fc7"
                     },
                     "section": [
                         {
@@ -60,7 +60,7 @@
                             },
                             "entry": [
                                 {
-                                    "reference": "urn:uuid:761ff52b-8e6d-3373-bdf2-91a1a70df20c"
+                                    "reference": "urn:uuid:59908df5-0572-802c-aeab-bcc669a28bcc"
                                 }
                             ]
                         },
@@ -77,7 +77,7 @@
                             },
                             "entry": [
                                 {
-                                    "reference": "urn:uuid:38d3f385-ea8d-3bb2-9cfc-759ac85af6ef"
+                                    "reference": "urn:uuid:77ef1951-f02f-8226-905a-221e159a2aaf"
                                 }
                             ]
                         },
@@ -94,7 +94,7 @@
                             },
                             "entry": [
                                 {
-                                    "reference": "urn:uuid:65910a0f-d76f-39a0-8e6f-aa142384f327"
+                                    "reference": "urn:uuid:7c377ad0-322c-8a80-bcb5-39c96c3ab4dd"
                                 }
                             ]
                         }
@@ -102,7 +102,7 @@
                 }
             },
             {
-                "fullUrl": "urn:uuid:69040500-42e8-36ed-a6ba-6003ec059381",
+                "fullUrl": "urn:uuid:29c89a84-4e5b-8b02-b3ea-5eb133d57178",
                 "resource": {
                     "resourceType": "Patient",
                     "identifier": [
@@ -114,14 +114,14 @@
                 }
             },
             {
-                "fullUrl": "urn:uuid:49444819-2bd3-3f7c-8eb7-dd31999b1de6",
+                "fullUrl": "urn:uuid:fb38bf14-d4d4-8a0c-9a69-42180aaa0fc7",
                 "resource": {
                     "resourceType": "Organization",
                     "name": "CMI El Progreso"
                 }
             },
             {
-                "fullUrl": "urn:uuid:761ff52b-8e6d-3373-bdf2-91a1a70df20c",
+                "fullUrl": "urn:uuid:59908df5-0572-802c-aeab-bcc669a28bcc",
                 "resource": {
                     "resourceType": "Condition",
                     "clinicalStatus": {
@@ -151,13 +151,13 @@
                         "text": "Hipertensión esencial"
                     },
                     "subject": {
-                        "reference": "urn:uuid:69040500-42e8-36ed-a6ba-6003ec059381"
+                        "reference": "urn:uuid:29c89a84-4e5b-8b02-b3ea-5eb133d57178"
                     },
                     "recordedDate": "2026-11-27T09:00:00-05:00"
                 }
             },
             {
-                "fullUrl": "urn:uuid:38d3f385-ea8d-3bb2-9cfc-759ac85af6ef",
+                "fullUrl": "urn:uuid:77ef1951-f02f-8226-905a-221e159a2aaf",
                 "resource": {
                     "resourceType": "AllergyIntolerance",
                     "clinicalStatus": {
@@ -180,13 +180,13 @@
                         "text": "Penicilina"
                     },
                     "patient": {
-                        "reference": "urn:uuid:69040500-42e8-36ed-a6ba-6003ec059381"
+                        "reference": "urn:uuid:29c89a84-4e5b-8b02-b3ea-5eb133d57178"
                     },
                     "recordedDate": "2026-11-27T09:00:00-05:00"
                 }
             },
             {
-                "fullUrl": "urn:uuid:65910a0f-d76f-39a0-8e6f-aa142384f327",
+                "fullUrl": "urn:uuid:7c377ad0-322c-8a80-bcb5-39c96c3ab4dd",
                 "resource": {
                     "resourceType": "MedicationStatement",
                     "status": "active",
@@ -194,7 +194,7 @@
                         "text": "Enalapril 10 mg"
                     },
                     "subject": {
-                        "reference": "urn:uuid:69040500-42e8-36ed-a6ba-6003ec059381"
+                        "reference": "urn:uuid:29c89a84-4e5b-8b02-b3ea-5eb133d57178"
                     },
                     "dateAsserted": "2026-11-27T09:00:00-05:00"
                 }

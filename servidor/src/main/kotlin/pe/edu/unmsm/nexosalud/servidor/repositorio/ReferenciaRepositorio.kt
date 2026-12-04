@@ -27,6 +27,17 @@ class ReferenciaRepositorio {
     // Recibe una referencia ya validada. Un candado ordena las peticiones simultáneas.
     suspend fun recibir(datos: ReferenciaRequest): Recepcion = candado.withLock {
         newSuspendedTransaction(Dispatchers.IO) {
+            // Una revocación no se deshace: si esta autorización ya fue revocada aquí, se deniega
+            val revocada = ReferenciaRecibidaTabla.selectAll()
+                .where {
+                    (ReferenciaRecibidaTabla.origen eq datos.origen) and
+                        (ReferenciaRecibidaTabla.idAutorizacionOrigen eq
+                            datos.autorizacion.idAutorizacionOrigen) and
+                        (ReferenciaRecibidaTabla.autorizacionEstado eq ReglasAutorizacion.REVOCADA)
+                }
+                .limit(1)
+                .any()
+
             val existente = ReferenciaRecibidaTabla.selectAll()
                 .where {
                     (ReferenciaRecibidaTabla.origen eq datos.origen) and
@@ -34,47 +45,71 @@ class ReferenciaRepositorio {
                 }
                 .singleOrNull()
 
-            val resultado: Recepcion = if (existente != null) {
-                val mismosDatos =
-                    existente[ReferenciaRecibidaTabla.codigoPaciente] == datos.codigoPaciente &&
-                        existente[ReferenciaRecibidaTabla.especialidad] == datos.especialidad &&
-                        existente[ReferenciaRecibidaTabla.fecha] == datos.fecha
-                if (mismosDatos) {
-                    // El reintento puede traer una autorización más reciente: la vigente manda
-                    ReferenciaRecibidaTabla.update(
-                        { ReferenciaRecibidaTabla.id eq existente[ReferenciaRecibidaTabla.id] }
-                    ) {
+            val resultado: Recepcion = when {
+                revocada -> Recepcion.SinAutorizacion
+
+                existente != null -> {
+                    val mismosDatos =
+                        existente[ReferenciaRecibidaTabla.codigoPaciente] == datos.codigoPaciente &&
+                            existente[ReferenciaRecibidaTabla.especialidad] == datos.especialidad &&
+                            existente[ReferenciaRecibidaTabla.fecha] == datos.fecha
+                    if (mismosDatos) {
+                        // El reintento puede traer una autorización más reciente: la vigente manda
+                        ReferenciaRecibidaTabla.update(
+                            { ReferenciaRecibidaTabla.id eq existente[ReferenciaRecibidaTabla.id] }
+                        ) {
+                            it[ReferenciaRecibidaTabla.idAutorizacionOrigen] =
+                                datos.autorizacion.idAutorizacionOrigen
+                            it[ReferenciaRecibidaTabla.autorizacionInicio] =
+                                datos.autorizacion.fechaInicio
+                            it[ReferenciaRecibidaTabla.autorizacionFin] = datos.autorizacion.fechaFin
+                            it[ReferenciaRecibidaTabla.autorizacionEstado] =
+                                datos.autorizacion.estado
+                        }
+                        Recepcion.Repetida(existente[ReferenciaRecibidaTabla.id])
+                    } else {
+                        Recepcion.Conflicto
+                    }
+                }
+
+                else -> {
+                    val nuevo = ReferenciaRecibidaTabla.insert {
+                        it[ReferenciaRecibidaTabla.idReferenciaOrigen] = datos.idReferenciaOrigen
+                        it[ReferenciaRecibidaTabla.origen] = datos.origen
+                        it[ReferenciaRecibidaTabla.codigoPaciente] = datos.codigoPaciente
+                        it[ReferenciaRecibidaTabla.especialidad] = datos.especialidad
+                        it[ReferenciaRecibidaTabla.fecha] = datos.fecha
+                        it[ReferenciaRecibidaTabla.estado] = ESTADO_RECIBIDA
+                        it[ReferenciaRecibidaTabla.fechaRecepcion] = ahoraIso()
+                        it[ReferenciaRecibidaTabla.paquete] = datos.paquete.toString()
                         it[ReferenciaRecibidaTabla.idAutorizacionOrigen] =
                             datos.autorizacion.idAutorizacionOrigen
                         it[ReferenciaRecibidaTabla.autorizacionInicio] = datos.autorizacion.fechaInicio
                         it[ReferenciaRecibidaTabla.autorizacionFin] = datos.autorizacion.fechaFin
                         it[ReferenciaRecibidaTabla.autorizacionEstado] = datos.autorizacion.estado
                     }
-                    Recepcion.Repetida(existente[ReferenciaRecibidaTabla.id])
-                } else {
-                    Recepcion.Conflicto
+                    Recepcion.Nueva(nuevo[ReferenciaRecibidaTabla.id])
                 }
-            } else {
-                val nuevo = ReferenciaRecibidaTabla.insert {
-                    it[ReferenciaRecibidaTabla.idReferenciaOrigen] = datos.idReferenciaOrigen
-                    it[ReferenciaRecibidaTabla.origen] = datos.origen
-                    it[ReferenciaRecibidaTabla.codigoPaciente] = datos.codigoPaciente
-                    it[ReferenciaRecibidaTabla.especialidad] = datos.especialidad
-                    it[ReferenciaRecibidaTabla.fecha] = datos.fecha
-                    it[ReferenciaRecibidaTabla.estado] = ESTADO_RECIBIDA
-                    it[ReferenciaRecibidaTabla.fechaRecepcion] = ahoraIso()
-                    it[ReferenciaRecibidaTabla.paquete] = datos.paquete.toString()
-                    it[ReferenciaRecibidaTabla.idAutorizacionOrigen] =
-                        datos.autorizacion.idAutorizacionOrigen
-                    it[ReferenciaRecibidaTabla.autorizacionInicio] = datos.autorizacion.fechaInicio
-                    it[ReferenciaRecibidaTabla.autorizacionFin] = datos.autorizacion.fechaFin
-                    it[ReferenciaRecibidaTabla.autorizacionEstado] = datos.autorizacion.estado
-                }
-                Recepcion.Nueva(nuevo[ReferenciaRecibidaTabla.id])
             }
             resultado
         }
     }
+
+    // Marca como REVOCADA la autorización en todas las referencias que la usan.
+    // Es idempotente: avisar dos veces deja el mismo resultado.
+    suspend fun revocarAutorizacion(origen: String, idAutorizacionOrigen: Int): Int =
+        candado.withLock {
+            newSuspendedTransaction(Dispatchers.IO) {
+                ReferenciaRecibidaTabla.update(
+                    {
+                        (ReferenciaRecibidaTabla.origen eq origen) and
+                            (ReferenciaRecibidaTabla.idAutorizacionOrigen eq idAutorizacionOrigen)
+                    }
+                ) {
+                    it[ReferenciaRecibidaTabla.autorizacionEstado] = ReglasAutorizacion.REVOCADA
+                }
+            }
+        }
 
     suspend fun listar(): List<ReferenciaResponse> =
         newSuspendedTransaction(Dispatchers.IO) {

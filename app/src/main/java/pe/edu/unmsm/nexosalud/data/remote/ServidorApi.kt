@@ -25,6 +25,11 @@ interface ServidorApi {
     suspend fun listarReferencias(direccion: String): Resultado<List<ReferenciaResponse>>
 
     suspend fun obtenerReferencia(direccion: String, id: Int): Resultado<ReferenciaDetalleResponse>
+
+    suspend fun revocarAutorizacion(
+        direccion: String,
+        request: RevocacionRequest
+    ): Resultado<RevocacionResponse>
 }
 
 class KtorServidorApi(private val client: HttpClient) : ServidorApi {
@@ -41,7 +46,10 @@ class KtorServidorApi(private val client: HttpClient) : ServidorApi {
             when (respuesta.status) {
                 HttpStatusCode.Created, HttpStatusCode.OK ->
                     Resultado.Exito(respuesta.body<ConfirmacionResponse>())
-                else -> Resultado.Error(mensajeDe(respuesta))
+                else -> Resultado.Error(
+                    mensajeDe(respuesta),
+                    denegado = respuesta.status == HttpStatusCode.Forbidden
+                )
             }
         } catch (e: CancellationException) {
             throw e
@@ -81,7 +89,10 @@ class KtorServidorApi(private val client: HttpClient) : ServidorApi {
         try {
             val respuesta = client.get("${direccion.trimEnd('/')}$ruta")
             if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<T>())
-            else Resultado.Error(mensajeDe(respuesta))
+            else Resultado.Error(
+                mensajeDe(respuesta),
+                denegado = respuesta.status == HttpStatusCode.Forbidden
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
@@ -89,6 +100,27 @@ class KtorServidorApi(private val client: HttpClient) : ServidorApi {
             Resultado.Error(SIN_CONEXION)
         } catch (e: Exception) {
             registrar("Respuesta inesperada", e)
+            Resultado.Error("Respuesta inesperada del servidor")
+        }
+
+    override suspend fun revocarAutorizacion(
+        direccion: String,
+        request: RevocacionRequest
+    ): Resultado<RevocacionResponse> =
+        try {
+            val respuesta = client.post("${direccion.trimEnd('/')}/api/autorizaciones/revocar") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+            if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<RevocacionResponse>())
+            else Resultado.Error(mensajeDe(respuesta))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            Log.e("API", "Sin conexión con el servidor", e)
+            Resultado.Error(SIN_CONEXION)
+        } catch (e: Exception) {
+            Log.e("API", "Respuesta inesperada", e)
             Resultado.Error("Respuesta inesperada del servidor")
         }
 

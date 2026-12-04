@@ -33,3 +33,6 @@ data class ConfirmacionResponse(
 
 @Serializable
 data class ErrorResponse(val mensaje: String)
+
+@Serializable
+data class RevocacionResponse(val afectadas: Int, val mensaje: String)

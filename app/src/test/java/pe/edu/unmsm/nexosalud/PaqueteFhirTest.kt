@@ -182,4 +182,14 @@ class PaqueteFhirTest {
 
         assertTrue(archivo.exists())
     }
+
+    @Test
+    fun losIdentificadoresSonUuidValidosQueNoDependenDeMd5() {
+        val p = construir(extra(2, TipoItem.ALERGIA, "Penicilina"))
+        val formato = Regex(
+            "^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        )
+
+        assertTrue(entradas(p).all { formato.matches(it["fullUrl"]!!.jsonPrimitive.content) })
+    }
 }

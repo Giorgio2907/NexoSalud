@@ -61,11 +61,21 @@ fun DetalleRecibidaScreen(
 
             is Carga.Fallo -> item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (actual.denegado) {
+                        Text(
+                            "Acceso denegado",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     AvisoUi(texto = actual.mensaje, tipo = TipoAviso.ERROR)
-                    OutlinedButton(
-                        onClick = { viewModel.abrir(idServidor) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Reintentar") }
+                    // Una denegación no se arregla reintentando
+                    if (!actual.denegado) {
+                        OutlinedButton(
+                            onClick = { viewModel.abrir(idServidor) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Reintentar") }
+                    }
                 }
             }
 

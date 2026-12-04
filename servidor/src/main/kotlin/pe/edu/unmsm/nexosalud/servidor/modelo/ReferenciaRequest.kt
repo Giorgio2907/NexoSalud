@@ -21,3 +21,9 @@ data class ReferenciaRequest(
     val autorizacion: AutorizacionRequest = AutorizacionRequest(),
     val paquete: JsonObject = JsonObject(emptyMap())
 )
+
+@Serializable
+data class RevocacionRequest(
+    val origen: String = "",
+    val idAutorizacionOrigen: Int = 0
+)

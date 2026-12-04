@@ -6,6 +6,9 @@ import io.ktor.server.request.receive
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.coroutines.CancellationException
+import pe.edu.unmsm.nexosalud.servidor.modelo.Consulta
+import pe.edu.unmsm.nexosalud.servidor.modelo.RevocacionRequest
+import pe.edu.unmsm.nexosalud.servidor.modelo.RevocacionResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.ConfirmacionResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.ErrorResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
@@ -72,12 +75,44 @@ fun Application.configureRouting() {
                 call.respond(HttpStatusCode.BadRequest, ErrorResponse("Identificador inválido"))
                 return@get
             }
-            val detalle = ReferenciaRepositorio().obtenerPorId(id)
-            if (detalle == null) {
-                call.respond(HttpStatusCode.NotFound, ErrorResponse("Referencia no encontrada"))
-                return@get
+            when (val consulta = ReferenciaServicio(ReferenciaRepositorio()).abrir(id)) {
+                is Consulta.Permitida -> call.respond(consulta.detalle)
+                Consulta.NoExiste -> call.respond(
+                    HttpStatusCode.NotFound,
+                    ErrorResponse("Referencia no encontrada")
+                )
+                // RF10: sin autorización vigente no se entrega el resumen
+                Consulta.Denegada -> call.respond(
+                    HttpStatusCode.Forbidden,
+                    ErrorResponse("La autorización del paciente no está vigente")
+                )
             }
-            call.respond(detalle)
+        }
+
+        post("/api/autorizaciones/revocar") {
+            val request = try {
+                call.receive<RevocacionRequest>()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("El cuerpo no es un JSON válido")
+                )
+                return@post
+            }
+            try {
+                val afectadas = ReferenciaServicio(ReferenciaRepositorio()).revocar(request)
+                call.respond(
+                    HttpStatusCode.OK,
+                    RevocacionResponse(afectadas, "Autorización revocada en el hospital")
+                )
+            } catch (e: IllegalArgumentException) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse(e.message ?: "Dato inválido")
+                )
+            }
         }
     }
 }

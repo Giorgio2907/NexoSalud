@@ -32,6 +32,7 @@ import pe.edu.unmsm.nexosalud.model.RecibidasViewModel
 import pe.edu.unmsm.nexosalud.ui.components.AvisoUi
 import pe.edu.unmsm.nexosalud.ui.components.EstadoVacio
 import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
+import pe.edu.unmsm.nexosalud.ui.components.EtiquetaEstadoAutorizacion
 import pe.edu.unmsm.nexosalud.ui.components.EtiquetaEstadoReferencia
 import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
 import pe.edu.unmsm.nexosalud.ui.screens.pacientes.fechaLegible
@@ -146,6 +147,19 @@ private fun TarjetaRecibida(referencia: ReferenciaResponse, onClick: () -> Unit)
                 style = MaterialTheme.typography.labelMedium,
                 color = esquema.onSurfaceVariant
             )
+            if (referencia.autorizacionEstado.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    EtiquetaEstadoAutorizacion(referencia.autorizacionEstado)
+                    Text(
+                        "hasta ${fechaLegible(referencia.autorizacionHasta)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = esquema.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }

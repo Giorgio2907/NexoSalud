@@ -12,6 +12,10 @@ import pe.edu.unmsm.nexosalud.data.local.EstablecimientoEntity
 import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
 import pe.edu.unmsm.nexosalud.data.local.PacienteDao
 import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
+import pe.edu.unmsm.nexosalud.data.remote.Resultado
+import pe.edu.unmsm.nexosalud.data.remote.RevocacionRequest
+import pe.edu.unmsm.nexosalud.data.remote.RevocacionResponse
+import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
 import java.time.LocalDateTime
 import javax.inject.Inject
 
@@ -22,11 +26,20 @@ data class AutorizacionVista(
     val diasRestantes: Long?     // solo si está vigente
 )
 
+sealed interface ResultadoRevocacion {
+    // Revocada en el CMI y el hospital ya lo sabe
+    data object Completa : ResultadoRevocacion
+
+    // Revocada en el CMI, pero el aviso al hospital quedó pendiente
+    data class SoloLocal(val motivo: String) : ResultadoRevocacion
+}
+
 class AutorizacionRepository @Inject constructor(
     private val autorizacionDao: AutorizacionDao,
     private val pacienteDao: PacienteDao,
     private val establecimientoDao: EstablecimientoDao,
-    private val auth: AuthRepository
+    private val auth: AuthRepository,
+    private val api: ServidorApi
 ) {
     val hospitales: Flow<List<EstablecimientoEntity>> =
         establecimientoDao.listar().map { lista ->
@@ -66,7 +79,10 @@ class AutorizacionRepository @Inject constructor(
             EstadoAutorizacion.VENCIDA
         )
 
-    suspend fun revocar(idAutorizacion: Int, ahora: LocalDateTime = LocalDateTime.now()) {
+    suspend fun revocar(
+        idAutorizacion: Int,
+        ahora: LocalDateTime = LocalDateTime.now()
+    ): ResultadoRevocacion {
         val sesion = auth.sesion.value
             ?: throw IllegalArgumentException("Inicie sesión para continuar")
         require(sesion.esCmi) { "Solo el personal del CMI revoca autorizaciones" }
@@ -87,6 +103,43 @@ class AutorizacionRepository @Inject constructor(
                 autorizacion.id, EstadoAutorizacion.VIGENTE, EstadoAutorizacion.REVOCADA
             ) == 1
         ) { "No se pudo revocar la autorización" }
+
+        // El acceso del hospital se corta cuando él lo sabe: se le avisa de inmediato
+        return when (val aviso = avisarAlHospital(autorizacion, sesion.nombreEstablecimiento)) {
+            is Resultado.Exito -> ResultadoRevocacion.Completa
+            is Resultado.Error -> ResultadoRevocacion.SoloLocal(aviso.mensaje)
+        }
+    }
+
+    // Reintenta avisar las revocaciones cuyo acceso podría seguir abierto en el hospital.
+    // Se detiene en el primer fallo para no esperar un tiempo de espera por cada una.
+    suspend fun avisarRevocacionesPendientes(
+        ahora: LocalDateTime = LocalDateTime.now()
+    ): Int {
+        val sesion = auth.sesion.value ?: return 0
+        if (!sesion.esCmi) return 0
+
+        var avisadas = 0
+        val pendientes = autorizacionDao.listarRevocadasVigentes(
+            EstadoAutorizacion.REVOCADA, ReglasAutorizacion.aIso(ahora)
+        )
+        for (autorizacion in pendientes) {
+            if (avisarAlHospital(autorizacion, sesion.nombreEstablecimiento) !is Resultado.Exito) break
+            avisadas++
+        }
+        return avisadas
+    }
+
+    private suspend fun avisarAlHospital(
+        autorizacion: AutorizacionEntity,
+        origen: String
+    ): Resultado<RevocacionResponse> {
+        val direccion = establecimientoDao
+            .buscarPorId(autorizacion.idEstablecimientoAutorizado)?.urlApi.orEmpty()
+        if (direccion.isBlank()) {
+            return Resultado.Error("El hospital no tiene dirección configurada")
+        }
+        return api.revocarAutorizacion(direccion, RevocacionRequest(origen, autorizacion.id))
     }
 
     suspend fun registrar(

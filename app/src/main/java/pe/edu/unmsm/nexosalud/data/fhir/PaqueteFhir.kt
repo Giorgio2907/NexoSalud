@@ -11,6 +11,8 @@ import pe.edu.unmsm.nexosalud.data.local.ItemClinicoEntity
 import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
 import pe.edu.unmsm.nexosalud.data.local.ResumenConItems
 import pe.edu.unmsm.nexosalud.data.local.TipoItem
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -189,9 +191,15 @@ object PaqueteFhir {
         }
     }
 
-    // Mismo texto, mismo UUID: un reintento genera el mismo paquete
-    private fun urn(clave: String): String =
-        "urn:uuid:" + UUID.nameUUIDFromBytes(clave.toByteArray()).toString()
+    // Mismo texto, mismo UUID: un reintento genera el mismo paquete.
+    // Se deriva de SHA-256 (no de MD5, que usa UUID.nameUUIDFromBytes).
+    private fun urn(clave: String): String {
+        val hash = MessageDigest.getInstance("SHA-256").digest(clave.toByteArray(Charsets.UTF_8))
+        hash[6] = ((hash[6].toInt() and 0x0f) or 0x80).toByte()   // versión 8: UUID personalizado
+        hash[8] = ((hash[8].toInt() and 0x3f) or 0x80).toByte()   // variante estándar
+        val buffer = ByteBuffer.wrap(hash)
+        return "urn:uuid:" + UUID(buffer.long, buffer.long)
+    }
 
     // Las fechas de la app no llevan zona; FHIR exige el desplazamiento si hay hora
     private fun fechaFhir(iso: String): String =

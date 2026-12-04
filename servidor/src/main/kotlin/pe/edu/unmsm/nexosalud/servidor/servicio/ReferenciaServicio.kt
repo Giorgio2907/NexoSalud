@@ -1,5 +1,7 @@
 package pe.edu.unmsm.nexosalud.servidor.servicio
 
+import pe.edu.unmsm.nexosalud.servidor.modelo.Consulta
+import pe.edu.unmsm.nexosalud.servidor.modelo.RevocacionRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReglasAutorizacion
@@ -20,6 +22,26 @@ class ReferenciaServicio(private val repositorio: ReferenciaRepositorio) {
         )
         if (estado != ReglasAutorizacion.VIGENTE) return Recepcion.SinAutorizacion
         return repositorio.recibir(validada)
+    }
+
+    // RF10: el hospital solo recibe el resumen si la autorización rige HOY
+    suspend fun abrir(id: Int): Consulta {
+        val detalle = repositorio.obtenerPorId(id) ?: return Consulta.NoExiste
+        return if (detalle.referencia.autorizacionEstado == ReglasAutorizacion.VIGENTE) {
+            Consulta.Permitida(detalle)
+        } else {
+            Consulta.Denegada
+        }
+    }
+
+    // El CMI avisa que revocó una autorización. Devuelve cuántas referencias afecta.
+    suspend fun revocar(request: RevocacionRequest): Int {
+        val origen = request.origen.trim()
+        require(origen.length in 3..100) { "El establecimiento de origen es obligatorio" }
+        require(request.idAutorizacionOrigen > 0) {
+            "El identificador de la autorización no es válido"
+        }
+        return repositorio.revocarAutorizacion(origen, request.idAutorizacionOrigen)
     }
 
     // Valida y normaliza. Lanza IllegalArgumentException con un mensaje para el cliente.

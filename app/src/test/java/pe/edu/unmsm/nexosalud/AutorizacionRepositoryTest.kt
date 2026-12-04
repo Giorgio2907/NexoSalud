@@ -14,12 +14,16 @@ import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
 import pe.edu.unmsm.nexosalud.data.repository.AutorizacionRepository
+import pe.edu.unmsm.nexosalud.data.remote.Resultado
+import pe.edu.unmsm.nexosalud.data.repository.ResultadoRevocacion
 import java.time.LocalDateTime
 
 class AutorizacionRepositoryTest {
 
     private lateinit var auth: AuthRepository
     private lateinit var repository: AutorizacionRepository
+    private lateinit var establecimientos: FakeEstablecimientoDao
+    private lateinit var api: FakeServidorApi
     private var idPaciente = 0
     private val idCmi = 1
     private val idHospital = 2
@@ -29,15 +33,23 @@ class AutorizacionRepositoryTest {
     @Before
     fun preparar() {
         runBlocking {
-            val establecimientos = FakeEstablecimientoDao()
+            establecimientos = FakeEstablecimientoDao()
             establecimientos.insertar(
                 EstablecimientoEntity(nombre = "CMI El Progreso", tipo = TipoEstablecimiento.CMI)
             )
             establecimientos.insertar(
-                EstablecimientoEntity(nombre = "Hospital Bernales", tipo = TipoEstablecimiento.HOSPITAL)
+                EstablecimientoEntity(
+                    nombre = "Hospital Bernales",
+                    tipo = TipoEstablecimiento.HOSPITAL,
+                    urlApi = "http://10.0.2.2:8080"
+                )
             )
             establecimientos.insertar(
-                EstablecimientoEntity(nombre = "Otro Hospital", tipo = TipoEstablecimiento.HOSPITAL)
+                EstablecimientoEntity(
+                    nombre = "Otro Hospital",
+                    tipo = TipoEstablecimiento.HOSPITAL,
+                    urlApi = "http://10.0.2.2:8080"
+                )
             )
 
             val usuarios = FakeUsuarioDao()
@@ -50,8 +62,9 @@ class AutorizacionRepositoryTest {
                 PacienteEntity(codigoAnonimo = "PAC-0001", fechaRegistro = "2026-11-27T08:00:00")
             ).toInt()
 
+            api = FakeServidorApi()
             repository = AutorizacionRepository(
-                FakeAutorizacionDao(), pacientes, establecimientos, auth
+                FakeAutorizacionDao(), pacientes, establecimientos, auth, api
             )
         }
     }
@@ -295,5 +308,95 @@ class AutorizacionRepositoryTest {
         val vista = guardadas(ahora.plusDays(10)).single()
 
         assertEquals(20L, vista.diasRestantes)
+    }
+
+    @Test
+    fun revocarAvisaAlHospitalConElOrigenYElIdDeLaAutorizacion() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 30, true, ahora).toInt()
+
+        val resultado = repository.revocar(id, ahora.plusDays(1))
+
+        assertEquals(ResultadoRevocacion.Completa, resultado)
+        val (direccion, request) = api.revocadas.single()
+        assertEquals("http://10.0.2.2:8080", direccion)
+        assertEquals("CMI El Progreso", request.origen)
+        assertEquals(id, request.idAutorizacionOrigen)
+    }
+
+    @Test
+    fun siNoSePuedeAvisarAlHospitalLaRevocacionLocalSeMantieneYSeInforma() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 30, true, ahora).toInt()
+        api.respuestaRevocar = Resultado.Error("No se pudo conectar con el servidor")
+
+        val resultado = repository.revocar(id, ahora.plusDays(1))
+
+        assertEquals(
+            ResultadoRevocacion.SoloLocal("No se pudo conectar con el servidor"),
+            resultado
+        )
+        assertEquals(EstadoAutorizacion.REVOCADA, guardadas(ahora.plusDays(1)).single().estado)
+    }
+
+    @Test
+    fun sinDireccionDelHospitalLaRevocacionQuedaPendiente() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 30, true, ahora).toInt()
+        establecimientos.actualizarUrlApi(idHospital, "")
+
+        val resultado = repository.revocar(id, ahora.plusDays(1))
+
+        assertEquals(
+            ResultadoRevocacion.SoloLocal("El hospital no tiene dirección configurada"),
+            resultado
+        )
+        assertTrue(api.revocadas.isEmpty())
+    }
+
+    @Test
+    fun reintentaAvisarSoloLasRevocadasQueTodaviaRigen() = runBlocking {
+        entrarComoCmi()
+        val corta = repository.registrar(idPaciente, idHospital, 7, true, ahora).toInt()
+        val larga = repository.registrar(idPaciente, idOtroHospital, 90, true, ahora).toInt()
+        repository.revocar(corta, ahora.plusDays(1))
+        repository.revocar(larga, ahora.plusDays(1))
+        api.revocadas.clear()
+
+        // A los 10 días la corta ya venció por fecha: no hace falta avisarla
+        val avisadas = repository.avisarRevocacionesPendientes(ahora.plusDays(10))
+
+        assertEquals(1, avisadas)
+        assertEquals(larga, api.revocadas.single().second.idAutorizacionOrigen)
+    }
+
+    @Test
+    fun elReintentoSeDetieneEnElPrimerFallo() = runBlocking {
+        entrarComoCmi()
+        val uno = repository.registrar(idPaciente, idHospital, 90, true, ahora).toInt()
+        val dos = repository.registrar(idPaciente, idOtroHospital, 90, true, ahora).toInt()
+        repository.revocar(uno, ahora.plusDays(1))
+        repository.revocar(dos, ahora.plusDays(1))
+        api.revocadas.clear()
+        api.respuestaRevocar = Resultado.Error("No se pudo conectar con el servidor")
+
+        val avisadas = repository.avisarRevocacionesPendientes(ahora.plusDays(2))
+
+        assertEquals(0, avisadas)
+        assertEquals(1, api.revocadas.size)
+    }
+
+    @Test
+    fun elPersonalDelHospitalNoReintentaAvisos() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 90, true, ahora).toInt()
+        repository.revocar(id, ahora.plusDays(1))
+        api.revocadas.clear()
+        auth.iniciarSesion("admin.hospital", "Clave123!")
+
+        val avisadas = repository.avisarRevocacionesPendientes(ahora.plusDays(2))
+
+        assertEquals(0, avisadas)
+        assertTrue(api.revocadas.isEmpty())
     }
 }

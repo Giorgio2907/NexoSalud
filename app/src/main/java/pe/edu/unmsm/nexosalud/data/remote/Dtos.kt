@@ -53,3 +53,15 @@ data class ReferenciaDetalleResponse(
     val referencia: ReferenciaResponse = ReferenciaResponse(),
     val paquete: JsonObject = JsonObject(emptyMap())
 )
+
+@Serializable
+data class RevocacionRequest(
+    val origen: String,
+    val idAutorizacionOrigen: Int
+)
+
+@Serializable
+data class RevocacionResponse(
+    val afectadas: Int = 0,
+    val mensaje: String = ""
+)
