@@ -32,6 +32,8 @@ import pe.edu.unmsm.nexosalud.data.local.TipoItem
 import pe.edu.unmsm.nexosalud.data.local.nombreTipoItem
 import pe.edu.unmsm.nexosalud.data.local.EstadoReferencia
 import pe.edu.unmsm.nexosalud.data.local.nombreEstadoReferencia
+import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
+import pe.edu.unmsm.nexosalud.data.local.nombreEstadoAutorizacion
 enum class TipoAviso { EXITO, ERROR, ALERTA, INFO }
 
 @Composable
@@ -127,6 +129,23 @@ fun EtiquetaEstadoReferencia(estado: String, modifier: Modifier = Modifier) {
     }
     Etiqueta(
         texto = nombreEstadoReferencia(estado),
+        fondo = fondo,
+        contenido = contenido,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun EtiquetaEstadoAutorizacion(estado: String, modifier: Modifier = Modifier) {
+    val esquema = MaterialTheme.colorScheme
+    val (fondo, contenido) = when (estado) {
+        EstadoAutorizacion.VIGENTE ->
+            MaterialTheme.nexo.exitoContenedor to MaterialTheme.nexo.sobreExitoContenedor
+        EstadoAutorizacion.REVOCADA -> esquema.errorContainer to esquema.onErrorContainer
+        else -> esquema.surfaceVariant to esquema.onSurfaceVariant
+    }
+    Etiqueta(
+        texto = nombreEstadoAutorizacion(estado),
         fondo = fondo,
         contenido = contenido,
         modifier = modifier

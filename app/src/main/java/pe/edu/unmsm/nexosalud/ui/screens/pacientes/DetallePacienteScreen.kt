@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -45,21 +46,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
 import pe.edu.unmsm.nexosalud.data.local.EstadoReferencia
 import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
 import pe.edu.unmsm.nexosalud.data.local.TipoItem
+import pe.edu.unmsm.nexosalud.data.repository.AutorizacionVista
 import pe.edu.unmsm.nexosalud.data.repository.Pertinencia
 import pe.edu.unmsm.nexosalud.data.repository.ReferenciaVista
 import pe.edu.unmsm.nexosalud.data.repository.ResumenConAlerta
+import pe.edu.unmsm.nexosalud.model.AutorizacionViewModel
 import pe.edu.unmsm.nexosalud.model.PacienteViewModel
 import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
 import pe.edu.unmsm.nexosalud.model.ResumenViewModel
 import pe.edu.unmsm.nexosalud.ui.components.AvisoUi
 import pe.edu.unmsm.nexosalud.ui.components.EstadoVacio
 import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
+import pe.edu.unmsm.nexosalud.ui.components.EtiquetaEstadoAutorizacion
 import pe.edu.unmsm.nexosalud.ui.components.EtiquetaEstadoReferencia
 import pe.edu.unmsm.nexosalud.ui.components.EtiquetaTipoItem
 import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
+import pe.edu.unmsm.nexosalud.ui.theme.nexo
 
 @Composable
 fun DetallePacienteScreen(
@@ -67,7 +73,9 @@ fun DetallePacienteScreen(
     viewModel: PacienteViewModel,
     resumenViewModel: ResumenViewModel,
     referenciaViewModel: ReferenciaViewModel,
+    autorizacionViewModel: AutorizacionViewModel,
     onNuevoResumen: () -> Unit,
+    onNuevaAutorizacion: () -> Unit,
     onNuevaReferencia: () -> Unit,
     onVolver: () -> Unit
 ) {
@@ -81,6 +89,18 @@ fun DetallePacienteScreen(
 
     val flujoReferencias = remember(idPaciente) { referenciaViewModel.referenciasDe(idPaciente) }
     val referencias by flujoReferencias.collectAsState(initial = emptyList())
+
+    val flujoAutorizaciones =
+        remember(idPaciente) { autorizacionViewModel.autorizacionesDe(idPaciente) }
+    val autorizaciones by flujoAutorizaciones.collectAsState(initial = emptyList())
+    val mensajeAutorizacion by autorizacionViewModel.mensaje.collectAsState()
+    val avisoAutorizacion = mensajeAutorizacion
+    LaunchedEffect(avisoAutorizacion) {
+        if (avisoAutorizacion != null) {
+            delay(4000)
+            autorizacionViewModel.mensajeMostrado()
+        }
+    }
 
     val mensajeResumen by resumenViewModel.mensaje.collectAsState()
     val mensajeReferencia by referenciaViewModel.mensaje.collectAsState()
@@ -104,7 +124,7 @@ fun DetallePacienteScreen(
         }
     }
 
-    val aviso = listOfNotNull(avisoResumen, avisoReferencia).firstOrNull()
+    val aviso = listOfNotNull(avisoResumen, avisoReferencia, avisoAutorizacion).firstOrNull()
     val lista = resultado
 
     LazyColumn(
@@ -181,6 +201,57 @@ fun DetallePacienteScreen(
                 } else {
                     items(resumenes, key = { "resumen-${it.datos.resumen.id}" }) { registro ->
                         TarjetaResumen(registro)
+                    }
+                }
+
+                // ----- Autorizaciones -----
+                item {
+                    val vigentes = autorizaciones.count { it.estado == EstadoAutorizacion.VIGENTE }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Autorizaciones", style = MaterialTheme.typography.titleMedium)
+                        Etiqueta(
+                            texto = "${autorizaciones.size}",
+                            fondo = esquema.primaryContainer,
+                            contenido = esquema.onPrimaryContainer
+                        )
+                        if (vigentes > 0) {
+                            Etiqueta(
+                                texto = "$vigentes vigente",
+                                fondo = MaterialTheme.nexo.exitoContenedor,
+                                contenido = MaterialTheme.nexo.sobreExitoContenedor
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Button(
+                        onClick = onNuevaAutorizacion,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) { Text("Registrar autorización") }
+                }
+
+                if (autorizaciones.isEmpty()) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = esquema.surface),
+                            border = BorderStroke(1.dp, esquema.outlineVariant)
+                        ) {
+                            EstadoVacio(
+                                icono = Icons.Default.VerifiedUser,
+                                texto = "Aún no hay autorizaciones registradas"
+                            )
+                        }
+                    }
+                } else {
+                    items(autorizaciones, key = { "autorizacion-${it.autorizacion.id}" }) { vista ->
+                        TarjetaAutorizacion(vista)
                     }
                 }
 
@@ -477,6 +548,43 @@ private fun TarjetaReferencia(
                 }
                 TextButton(onClick = onVerPaquete) { Text("Ver paquete FHIR") }
             }
+        }
+    }
+}
+
+@Composable
+private fun TarjetaAutorizacion(vista: AutorizacionVista) {
+    val esquema = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = esquema.surface),
+        border = BorderStroke(1.dp, esquema.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    vista.nombreHospital,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                EtiquetaEstadoAutorizacion(vista.estado)
+            }
+            Text(
+                "Desde: ${fechaLegible(vista.autorizacion.fechaInicio)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = esquema.onSurfaceVariant
+            )
+            Text(
+                "Hasta: ${fechaLegible(vista.autorizacion.fechaFin)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = esquema.onSurfaceVariant
+            )
         }
     }
 }

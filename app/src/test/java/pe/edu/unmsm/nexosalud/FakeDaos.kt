@@ -15,6 +15,8 @@ import pe.edu.unmsm.nexosalud.data.local.UsuarioDao
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
 import pe.edu.unmsm.nexosalud.data.local.ReferenciaDao
 import pe.edu.unmsm.nexosalud.data.local.ReferenciaEntity
+import pe.edu.unmsm.nexosalud.data.local.AutorizacionDao
+import pe.edu.unmsm.nexosalud.data.local.AutorizacionEntity
 import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaDetalleResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaResponse
@@ -175,5 +177,52 @@ class FakeServidorApi : ServidorApi {
     ): Resultado<ReferenciaDetalleResponse> {
         obtenidas += direccion to id
         return respuestaObtener
+    }
+}
+
+class FakeAutorizacionDao : AutorizacionDao {
+    private val datos = MutableStateFlow<List<AutorizacionEntity>>(emptyList())
+
+    override suspend fun insertar(autorizacion: AutorizacionEntity): Long {
+        val id = datos.value.size + 1
+        datos.value = listOf(autorizacion.copy(id = id)) + datos.value
+        return id.toLong()
+    }
+
+    override fun listarPorPaciente(idPaciente: Int): Flow<List<AutorizacionEntity>> =
+        datos.map { lista -> lista.filter { it.idPaciente == idPaciente } }
+
+    override suspend fun buscarPorId(id: Int): AutorizacionEntity? =
+        datos.value.firstOrNull { it.id == id }
+
+    override suspend fun buscarVigente(
+        idPaciente: Int,
+        idEstablecimiento: Int,
+        estadoVigente: String,
+        ahora: String
+    ): AutorizacionEntity? = datos.value
+        .filter {
+            it.idPaciente == idPaciente &&
+                it.idEstablecimientoAutorizado == idEstablecimiento &&
+                it.estado == estadoVigente &&
+                it.fechaFin >= ahora
+        }
+        .maxByOrNull { it.fechaFin }
+
+    override suspend fun cambiarEstado(id: Int, actual: String, nuevo: String): Int {
+        var cambiados = 0
+        datos.value = datos.value.map {
+            if (it.id == id && it.estado == actual) { cambiados++; it.copy(estado = nuevo) } else it
+        }
+        return cambiados
+    }
+
+    override suspend fun vencerCaducadas(ahora: String, vigente: String, vencida: String): Int {
+        var cambiados = 0
+        datos.value = datos.value.map {
+            if (it.estado == vigente && it.fechaFin < ahora) { cambiados++; it.copy(estado = vencida) }
+            else it
+        }
+        return cambiados
     }
 }

@@ -1,0 +1,201 @@
+package pe.edu.unmsm.nexosalud
+
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import pe.edu.unmsm.nexosalud.data.auth.HashClave
+import pe.edu.unmsm.nexosalud.data.local.EstablecimientoEntity
+import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
+import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
+import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
+import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
+import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
+import pe.edu.unmsm.nexosalud.data.repository.AutorizacionRepository
+import java.time.LocalDateTime
+
+class AutorizacionRepositoryTest {
+
+    private lateinit var auth: AuthRepository
+    private lateinit var repository: AutorizacionRepository
+    private var idPaciente = 0
+    private val idCmi = 1
+    private val idHospital = 2
+    private val idOtroHospital = 3
+    private val ahora = LocalDateTime.of(2026, 11, 27, 10, 0, 0)
+
+    @Before
+    fun preparar() {
+        runBlocking {
+            val establecimientos = FakeEstablecimientoDao()
+            establecimientos.insertar(
+                EstablecimientoEntity(nombre = "CMI El Progreso", tipo = TipoEstablecimiento.CMI)
+            )
+            establecimientos.insertar(
+                EstablecimientoEntity(nombre = "Hospital Bernales", tipo = TipoEstablecimiento.HOSPITAL)
+            )
+            establecimientos.insertar(
+                EstablecimientoEntity(nombre = "Otro Hospital", tipo = TipoEstablecimiento.HOSPITAL)
+            )
+
+            val usuarios = FakeUsuarioDao()
+            usuarios.insertar(UsuarioEntity(1, idCmi, "admin.cmi", HashClave.crear("Clave123!")))
+            usuarios.insertar(UsuarioEntity(2, idHospital, "admin.hospital", HashClave.crear("Clave123!")))
+            auth = AuthRepository(usuarios, establecimientos)
+
+            val pacientes = FakePacienteDao()
+            idPaciente = pacientes.insertar(
+                PacienteEntity(codigoAnonimo = "PAC-0001", fechaRegistro = "2026-11-27T08:00:00")
+            ).toInt()
+
+            repository = AutorizacionRepository(
+                FakeAutorizacionDao(), pacientes, establecimientos, auth
+            )
+        }
+    }
+
+    private suspend fun errorDe(bloque: suspend () -> Unit): String? =
+        try {
+            bloque()
+            null
+        } catch (e: IllegalArgumentException) {
+            e.message
+        }
+
+    private suspend fun guardadas(consultaEn: LocalDateTime = ahora) =
+        repository.listarPorPaciente(idPaciente) { consultaEn }.first()
+
+    private suspend fun entrarComoCmi() = auth.iniciarSesion("admin.cmi", "Clave123!")
+
+    @Test
+    fun registraLaAutorizacionVigenteConLaDuracionElegida() = runBlocking {
+        entrarComoCmi()
+
+        repository.registrar(idPaciente, idHospital, 30, true, ahora)
+
+        val a = guardadas().single()
+        assertEquals(EstadoAutorizacion.VIGENTE, a.estado)
+        assertEquals("Hospital Bernales", a.nombreHospital)
+        assertEquals("2026-11-27T10:00:00", a.autorizacion.fechaInicio)
+        assertEquals("2026-12-27T10:00:00", a.autorizacion.fechaFin)
+        assertEquals(1, a.autorizacion.idUsuarioRegistro)
+        assertEquals(idHospital, a.autorizacion.idEstablecimientoAutorizado)
+    }
+
+    @Test
+    fun rechazaSinElConsentimientoDelPaciente() = runBlocking {
+        entrarComoCmi()
+
+        val error = errorDe { repository.registrar(idPaciente, idHospital, 30, false, ahora) }
+
+        assertEquals("Confirme que el paciente otorgó su autorización", error)
+        assertTrue(guardadas().isEmpty())
+    }
+
+    @Test
+    fun rechazaSinHospital() = runBlocking {
+        entrarComoCmi()
+
+        val error = errorDe { repository.registrar(idPaciente, null, 30, true, ahora) }
+
+        assertEquals("Seleccione el hospital autorizado", error)
+    }
+
+    @Test
+    fun rechazaUnEstablecimientoQueNoEsHospital() = runBlocking {
+        entrarComoCmi()
+
+        val error = errorDe { repository.registrar(idPaciente, idCmi, 30, true, ahora) }
+
+        assertEquals("El establecimiento autorizado no es un hospital", error)
+    }
+
+    @Test
+    fun rechazaUnaDuracionQueNoEstaEnLaLista() = runBlocking {
+        entrarComoCmi()
+
+        val error = errorDe { repository.registrar(idPaciente, idHospital, 31, true, ahora) }
+        val sinDuracion = errorDe { repository.registrar(idPaciente, idHospital, null, true, ahora) }
+
+        assertEquals("Seleccione una duración válida", error)
+        assertEquals("Seleccione una duración válida", sinDuracion)
+        assertTrue(guardadas().isEmpty())
+    }
+
+    @Test
+    fun rechazaUnPacienteInexistente() = runBlocking {
+        entrarComoCmi()
+
+        val error = errorDe { repository.registrar(9999, idHospital, 30, true, ahora) }
+
+        assertEquals("El paciente no existe", error)
+    }
+
+    @Test
+    fun elPersonalDelHospitalNoPuedeRegistrar() = runBlocking {
+        auth.iniciarSesion("admin.hospital", "Clave123!")
+
+        val error = errorDe { repository.registrar(idPaciente, idHospital, 30, true, ahora) }
+
+        assertEquals("Solo el personal del CMI registra autorizaciones", error)
+        assertTrue(guardadas().isEmpty())
+    }
+
+    @Test
+    fun sinSesionNoSePuedeRegistrar() = runBlocking {
+        val error = errorDe { repository.registrar(idPaciente, idHospital, 30, true, ahora) }
+
+        assertEquals("Inicie sesión para continuar", error)
+    }
+
+    @Test
+    fun noPermiteDosVigentesParaElMismoHospital() = runBlocking {
+        entrarComoCmi()
+        repository.registrar(idPaciente, idHospital, 30, true, ahora)
+
+        val error = errorDe {
+            repository.registrar(idPaciente, idHospital, 90, true, ahora.plusDays(1))
+        }
+
+        assertEquals(
+            "Ya existe una autorización vigente para este hospital; revóquela antes de registrar otra",
+            error
+        )
+        assertEquals(1, guardadas().size)
+    }
+
+    @Test
+    fun permiteOtraSiLaAnteriorYaVencioPorFechaAunqueSigaGuardadaComoVigente() = runBlocking {
+        entrarComoCmi()
+        repository.registrar(idPaciente, idHospital, 30, true, ahora)
+        val despues = ahora.plusDays(31)
+
+        repository.registrar(idPaciente, idHospital, 30, true, despues)
+
+        val estados = guardadas(despues).map { it.estado }
+        assertEquals(listOf(EstadoAutorizacion.VIGENTE, EstadoAutorizacion.VENCIDA), estados)
+    }
+
+    @Test
+    fun permiteUnaVigenteParaCadaHospital() = runBlocking {
+        entrarComoCmi()
+
+        repository.registrar(idPaciente, idHospital, 30, true, ahora)
+        repository.registrar(idPaciente, idOtroHospital, 30, true, ahora)
+
+        assertEquals(2, guardadas().size)
+    }
+
+    @Test
+    fun laListaMuestraElEstadoRealDeHoyYNoSoloElGuardado() = runBlocking {
+        entrarComoCmi()
+        repository.registrar(idPaciente, idHospital, 30, true, ahora)
+
+        val vista = guardadas(ahora.plusDays(40)).single()
+
+        assertEquals(EstadoAutorizacion.VENCIDA, vista.estado)
+        assertEquals(EstadoAutorizacion.VIGENTE, vista.autorizacion.estado)
+    }
+}

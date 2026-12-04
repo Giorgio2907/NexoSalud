@@ -48,6 +48,8 @@ import pe.edu.unmsm.nexosalud.ui.screens.resumen.NuevoResumenScreen
 import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
 import pe.edu.unmsm.nexosalud.ui.screens.referencia.NuevaReferenciaScreen
 import pe.edu.unmsm.nexosalud.model.RecibidasViewModel
+import pe.edu.unmsm.nexosalud.model.AutorizacionViewModel
+import pe.edu.unmsm.nexosalud.ui.screens.autorizacion.NuevaAutorizacionScreen
 import pe.edu.unmsm.nexosalud.ui.screens.recibidas.DetalleRecibidaScreen
 import pe.edu.unmsm.nexosalud.ui.screens.recibidas.RecibidasScreen
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,6 +60,7 @@ fun AppNavigation(
     diagnosticoViewModel: DiagnosticoViewModel,
     resumenViewModel: ResumenViewModel,
     referenciaViewModel: ReferenciaViewModel,
+    autorizacionViewModel: AutorizacionViewModel,
     recibidasViewModel: RecibidasViewModel,
     onCerrarSesion: () -> Unit
 ) {
@@ -71,6 +74,7 @@ fun AppNavigation(
         Routes.Detalle.ruta -> Routes.Detalle.titulo
         Routes.NuevoResumen.ruta -> Routes.NuevoResumen.titulo
         Routes.NuevaReferencia.ruta -> Routes.NuevaReferencia.titulo
+        Routes.NuevaAutorizacion.ruta -> Routes.NuevaAutorizacion.titulo
         Routes.Recibidas.ruta -> Routes.Recibidas.titulo
         Routes.DetalleRecibida.ruta -> Routes.DetalleRecibida.titulo
         else -> Routes.Inicio.titulo
@@ -171,9 +175,14 @@ fun AppNavigation(
                         viewModel = pacienteViewModel,
                         resumenViewModel = resumenViewModel,
                         referenciaViewModel = referenciaViewModel,
+                        autorizacionViewModel = autorizacionViewModel,
                         onNuevoResumen = {
                             resumenViewModel.reiniciar()
                             navController.navigate(Routes.NuevoResumen.crearRuta(idPaciente))
+                        },
+                        onNuevaAutorizacion = {
+                            autorizacionViewModel.reiniciar()
+                            navController.navigate(Routes.NuevaAutorizacion.crearRuta(idPaciente))
                         },
                         onNuevaReferencia = {
                             referenciaViewModel.reiniciar()
@@ -221,6 +230,27 @@ fun AppNavigation(
                 )
             }
 
+            if (sesion.esCmi) {
+                composable(
+                    route = Routes.NuevaAutorizacion.ruta,
+                    arguments = listOf(
+                        navArgument("idPaciente") { type = NavType.IntType }
+                    )
+                ) { backStackEntry ->
+                    val idPaciente = backStackEntry.arguments?.getInt("idPaciente") ?: 0
+                    NuevaAutorizacionScreen(
+                        idPaciente = idPaciente,
+                        autorizacionViewModel = autorizacionViewModel,
+                        pacienteViewModel = pacienteViewModel,
+                        onGuardado = { navController.popBackStack() },
+                        onCancelar = {
+                            autorizacionViewModel.reiniciar()
+                            navController.popBackStack()
+                        }
+                    )
+                }
+            }
+
             composable(Routes.Catalogo.ruta) { CatalogoScreen(diagnosticoViewModel) }
         }
     }
@@ -241,6 +271,7 @@ private fun BottomBar(
                         (item.ruta == Routes.Pacientes &&
                                 (rutaActual == Routes.Detalle.ruta ||
                                         rutaActual == Routes.NuevoResumen.ruta ||
+                                        rutaActual == Routes.NuevaAutorizacion.ruta ||
                                         rutaActual == Routes.NuevaReferencia.ruta)) ||
                         (item.ruta == Routes.Recibidas && rutaActual == Routes.DetalleRecibida.ruta),
                 onClick = {
