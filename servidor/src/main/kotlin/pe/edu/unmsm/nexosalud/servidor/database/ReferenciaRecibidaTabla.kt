@@ -13,9 +13,14 @@ object ReferenciaRecibidaTabla : Table("referencia_recibida") {
     val fechaRecepcion = varchar("fecha_recepcion", 30)
     val paquete = text("paquete")
 
+    // La autorización que respalda el acceso del hospital a este resumen
+    val idAutorizacionOrigen = integer("id_autorizacion_origen")
+    val autorizacionInicio = varchar("autorizacion_inicio", 30)
+    val autorizacionFin = varchar("autorizacion_fin", 30)
+    val autorizacionEstado = varchar("autorizacion_estado", 20)
+
     override val primaryKey = PrimaryKey(id)
 
-    // La base misma impide recibir dos veces la misma referencia
     init {
         uniqueIndex(origen, idReferenciaOrigen)
     }

@@ -8,7 +8,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import pe.edu.unmsm.nexosalud.data.auth.HashClave
+import pe.edu.unmsm.nexosalud.data.local.AutorizacionEntity
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Entity
+import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoEntity
 import pe.edu.unmsm.nexosalud.data.local.EstadoReferencia
 import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
@@ -18,7 +20,9 @@ import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionResponse
 import pe.edu.unmsm.nexosalud.data.remote.Resultado
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
 import pe.edu.unmsm.nexosalud.data.repository.ReferenciaRepository
+import pe.edu.unmsm.nexosalud.data.repository.ReglasAutorizacion
 import pe.edu.unmsm.nexosalud.data.repository.ResumenRepository
+import java.time.LocalDateTime
 
 class ReferenciaRepositoryTest {
 
@@ -30,6 +34,9 @@ class ReferenciaRepositoryTest {
     private var idPaciente = 0
     private val idCmi = 1
     private val idHospital = 2
+    private lateinit var autorizaciones: FakeAutorizacionDao
+    private val idOtroHospital = 3
+    private val ahora = LocalDateTime.of(2026, 11, 27, 10, 0, 0)
 
     @Before
     fun preparar() {
@@ -43,6 +50,13 @@ class ReferenciaRepositoryTest {
                     nombre = "Hospital Bernales",
                     tipo = TipoEstablecimiento.HOSPITAL,
                     urlApi = "http://10.0.2.2:8080"
+                )
+            )
+            establecimientos.insertar(
+                EstablecimientoEntity(
+                    nombre = "Otro Hospital",
+                    tipo = TipoEstablecimiento.HOSPITAL,
+                    urlApi = "http://10.0.2.2:8081"
                 )
             )
 
@@ -65,8 +79,10 @@ class ReferenciaRepositoryTest {
             val resumenDao = FakeResumenClinicoDao()
             resumenes = ResumenRepository(resumenDao, catalogo, pacientes, auth)
             api = FakeServidorApi()
+            autorizaciones = FakeAutorizacionDao()
             repository = ReferenciaRepository(
-                FakeReferenciaDao(), resumenDao, catalogo, pacientes, establecimientos, auth, api
+                FakeReferenciaDao(), resumenDao, catalogo, pacientes, establecimientos,
+                auth, api, autorizaciones
             )
         }
     }
@@ -224,15 +240,36 @@ class ReferenciaRepositoryTest {
         assertEquals("Solo el personal del CMI arma paquetes clínicos", error)
     }
 
-    private suspend fun referenciaRegistrada(): Int {
+    private suspend fun autorizar(
+        hospital: Int = idHospital,
+        estado: String = EstadoAutorizacion.VIGENTE,
+        dias: Int = 30
+    ): Int = autorizaciones.insertar(
+        AutorizacionEntity(
+            idPaciente = idPaciente,
+            idEstablecimientoAutorizado = hospital,
+            idUsuarioRegistro = 1,
+            fechaInicio = ReglasAutorizacion.aIso(ahora),
+            fechaFin = ReglasAutorizacion.aIso(ReglasAutorizacion.fechaFin(ahora, dias)),
+            estado = estado
+        )
+    ).toInt()
+
+    private suspend fun referenciaSinAutorizacion(): Int {
         conResumen("I10")
         return repository.registrar(idPaciente, idHospital, "Cardiología", false).toInt()
+    }
+
+    private suspend fun referenciaRegistrada(): Int {
+        val id = referenciaSinAutorizacion()
+        autorizar()
+        return id
     }
 
     @Test
     fun enviaLaReferenciaYLaMarcaComoEnviada() = runBlocking {
         val id = referenciaRegistrada()
-        val resultado = repository.enviar(id)
+        val resultado = repository.enviar(id, ahora)
         assertTrue(resultado is Resultado.Exito)
         assertEquals(EstadoReferencia.ENVIADA, guardadas()[0].referencia.estado)
         val (direccion, request) = api.recibidas.single()
@@ -247,7 +284,7 @@ class ReferenciaRepositoryTest {
     fun siElServidorRechazaLaReferenciaSigueRegistrada() = runBlocking {
         val id = referenciaRegistrada()
         api.respuesta = Resultado.Error("No se pudo conectar con el servidor")
-        val resultado = repository.enviar(id)
+        val resultado = repository.enviar(id, ahora)
         assertEquals(Resultado.Error("No se pudo conectar con el servidor"), resultado)
         assertEquals(EstadoReferencia.REGISTRADA, guardadas()[0].referencia.estado)
     }
@@ -255,8 +292,8 @@ class ReferenciaRepositoryTest {
     @Test
     fun noReenviaUnaReferenciaYaEnviada() = runBlocking {
         val id = referenciaRegistrada()
-        repository.enviar(id)
-        val error = errorDe { repository.enviar(id) }
+        repository.enviar(id, ahora)
+        val error = errorDe { repository.enviar(id, ahora) }
         assertEquals("La referencia ya fue enviada", error)
         assertEquals(1, api.recibidas.size)
     }
@@ -265,7 +302,7 @@ class ReferenciaRepositoryTest {
     fun elPersonalDelHospitalNoPuedeEnviar() = runBlocking {
         val id = referenciaRegistrada()
         auth.iniciarSesion("admin.hospital", "Clave123!")
-        val error = errorDe { repository.enviar(id) }
+        val error = errorDe { repository.enviar(id, ahora) }
         assertEquals("Solo el personal del CMI envía referencias", error)
         assertTrue(api.recibidas.isEmpty())
     }
@@ -274,7 +311,7 @@ class ReferenciaRepositoryTest {
     fun noEnviaSiElHospitalNoTieneDireccion() = runBlocking {
         val id = referenciaRegistrada()
         establecimientos.actualizarUrlApi(idHospital, "")
-        val error = errorDe { repository.enviar(id) }
+        val error = errorDe { repository.enviar(id, ahora) }
         assertEquals("Configure la dirección del hospital antes de enviar", error)
         assertTrue(api.recibidas.isEmpty())
     }
@@ -304,13 +341,79 @@ class ReferenciaRepositoryTest {
     fun unReintentoLlevaLaMismaClaveYLosMismosDatos() = runBlocking {
         val id = referenciaRegistrada()
         api.respuesta = Resultado.Error("No se pudo conectar con el servidor")
-        repository.enviar(id)
+        repository.enviar(id, ahora)
         api.respuesta = Resultado.Exito(ConfirmacionResponse(1, id, "Referencia recibida"))
-        repository.enviar(id)
+        repository.enviar(id, ahora)
         val (primero, segundo) = api.recibidas.map { it.second }
         assertEquals(primero.idReferenciaOrigen, segundo.idReferenciaOrigen)
         assertEquals(primero.origen, segundo.origen)
         assertEquals(primero.fecha, segundo.fecha)
         assertEquals(EstadoReferencia.ENVIADA, guardadas()[0].referencia.estado)
+    }
+
+    @Test
+    fun noEnviaSinUnaAutorizacionVigenteYNoLlamaAlServidor() = runBlocking {
+        val id = referenciaSinAutorizacion()
+
+        val error = errorDe { repository.enviar(id, ahora) }
+
+        assertEquals("El paciente no tiene una autorización vigente para este hospital", error)
+        assertTrue(api.recibidas.isEmpty())
+        assertEquals(EstadoReferencia.REGISTRADA, guardadas()[0].referencia.estado)
+    }
+
+    @Test
+    fun noEnviaConUnaAutorizacionRevocada() = runBlocking {
+        val id = referenciaSinAutorizacion()
+        autorizar(estado = EstadoAutorizacion.REVOCADA)
+
+        val error = errorDe { repository.enviar(id, ahora) }
+
+        assertEquals(ReferenciaRepository.SIN_AUTORIZACION, error)
+        assertTrue(api.recibidas.isEmpty())
+    }
+
+    @Test
+    fun noEnviaSiLaAutorizacionVencioPorFechaAunqueSigaGuardadaComoVigente() = runBlocking {
+        val id = referenciaRegistrada()
+
+        val error = errorDe { repository.enviar(id, ahora.plusDays(31)) }
+
+        assertEquals(ReferenciaRepository.SIN_AUTORIZACION, error)
+        assertTrue(api.recibidas.isEmpty())
+    }
+
+    @Test
+    fun enviaSiLaAutorizacionTodaviaRigeEnSuFechaFinExacta() = runBlocking {
+        val id = referenciaRegistrada()
+
+        val resultado = repository.enviar(id, ahora.plusDays(30))
+
+        assertTrue(resultado is Resultado.Exito)
+    }
+
+    @Test
+    fun laAutorizacionDeOtroHospitalNoSirve() = runBlocking {
+        val id = referenciaSinAutorizacion()
+        autorizar(hospital = idOtroHospital)
+
+        val error = errorDe { repository.enviar(id, ahora) }
+
+        assertEquals(ReferenciaRepository.SIN_AUTORIZACION, error)
+        assertTrue(api.recibidas.isEmpty())
+    }
+
+    @Test
+    fun laAutorizacionViajaConLaReferencia() = runBlocking {
+        val id = referenciaSinAutorizacion()
+        val idAutorizacion = autorizar(dias = 90)
+
+        repository.enviar(id, ahora)
+
+        val autorizacion = api.recibidas.single().second.autorizacion
+        assertEquals(idAutorizacion, autorizacion.idAutorizacionOrigen)
+        assertEquals("2026-11-27T10:00:00", autorizacion.fechaInicio)
+        assertEquals("2027-02-25T10:00:00", autorizacion.fechaFin)
+        assertEquals(EstadoAutorizacion.VIGENTE, autorizacion.estado)
     }
 }

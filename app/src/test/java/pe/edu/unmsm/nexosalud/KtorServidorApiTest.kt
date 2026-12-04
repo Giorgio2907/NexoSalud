@@ -18,6 +18,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pe.edu.unmsm.nexosalud.data.remote.AutorizacionRequest
 import pe.edu.unmsm.nexosalud.data.remote.HttpClienteFormat
 import pe.edu.unmsm.nexosalud.data.remote.KtorServidorApi
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
@@ -33,6 +34,7 @@ class KtorServidorApiTest {
         codigoPaciente = "PAC-0001",
         especialidad = "Cardiología",
         fecha = "2026-11-27T10:00:00",
+        autorizacion = AutorizacionRequest(3, "2026-11-27T10:00:00", "2026-12-27T10:00:00", "VIGENTE"),
         paquete = JsonObject(mapOf("resourceType" to JsonPrimitive("Bundle")))
     )
 
@@ -120,6 +122,10 @@ class KtorServidorApiTest {
         assertEquals(5, json["idReferenciaOrigen"]!!.jsonPrimitive.int)
         assertEquals("PAC-0001", json["codigoPaciente"]!!.jsonPrimitive.content)
         assertEquals("Bundle", json["paquete"]!!.jsonObject["resourceType"]!!.jsonPrimitive.content)
+        assertEquals(
+            3,
+            json["autorizacion"]!!.jsonObject["idAutorizacionOrigen"]!!.jsonPrimitive.int
+        )
     }
 
     @Test
@@ -162,5 +168,17 @@ class KtorServidorApiTest {
         val api = api(HttpStatusCode.NotFound, """{"mensaje":"Referencia no encontrada"}""")
         val resultado = api.obtenerReferencia("http://10.0.2.2:8080", 99)
         assertEquals(Resultado.Error("Referencia no encontrada"), resultado)
+    }
+
+    @Test
+    fun un403MuestraElMensajeDeAutorizacionDelServidor() = runBlocking {
+        val api = api(
+            HttpStatusCode.Forbidden,
+            """{"mensaje":"La autorización del paciente no está vigente"}"""
+        )
+
+        val resultado = api.enviarReferencia("http://10.0.2.2:8080", solicitud)
+
+        assertEquals(Resultado.Error("La autorización del paciente no está vigente"), resultado)
     }
 }

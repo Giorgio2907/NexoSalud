@@ -16,6 +16,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import pe.edu.unmsm.nexosalud.servidor.database.DatabaseFactory
+import pe.edu.unmsm.nexosalud.servidor.modelo.ReglasAutorizacion
+import java.time.format.DateTimeFormatter
 import java.io.File
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -31,17 +33,29 @@ class ReferenciasApiTest {
         DatabaseFactory.init(archivo.absolutePath)
     }
 
+    // Fecha de Lima desplazada en días: así las pruebas no dependen del día en que corren
+    private fun fecha(dias: Long): String =
+        ReglasAutorizacion.ahora().plusDays(dias).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+
     private fun cuerpo(
         id: Int = 1,
         codigo: String = "PAC-0001",
         especialidad: String = "Cardiología",
-        tipoPaquete: String = "document"
+        tipoPaquete: String = "document",
+        idAutorizacion: Int = 1,
+        estadoAutorizacion: String = "VIGENTE",
+        diasFin: Long = 30,
+        finAutorizacion: String? = null
     ): String {
         val paquete = paqueteValido(codigo)
             .replace("\"type\":\"document\"", "\"type\":\"$tipoPaquete\"")
+        val fin = finAutorizacion ?: fecha(diasFin)
         return """
             {"idReferenciaOrigen":$id,"origen":"CMI El Progreso","codigoPaciente":"$codigo",
-             "especialidad":"$especialidad","fecha":"2026-11-27T10:00:00","paquete":$paquete}
+             "especialidad":"$especialidad","fecha":"2026-11-27T10:00:00",
+             "autorizacion":{"idAutorizacionOrigen":$idAutorizacion,"fechaInicio":"${fecha(-40)}",
+               "fechaFin":"$fin","estado":"$estadoAutorizacion"},
+             "paquete":$paquete}
         """.trimIndent()
     }
 
@@ -142,18 +156,62 @@ class ReferenciasApiTest {
     }
 
     @Test
-    fun recibeElPaqueteRealGeneradoPorLaApp() = probar {
-        val archivo = File("../contrato/paquete-ejemplo.json")
+    fun recibeLaSolicitudRealGeneradaPorLaApp() = probar {
+        val archivo = File("../contrato/solicitud-ejemplo.json")
         assertTrue(
             archivo.exists(),
-            "Falta contrato/paquete-ejemplo.json: ejecute primero las pruebas de la app"
+            "Falta contrato/solicitud-ejemplo.json: ejecute primero las pruebas de la app"
         )
-        val cuerpo = """
-            {"idReferenciaOrigen":1,"origen":"CMI El Progreso","codigoPaciente":"PAC-0001",
-             "especialidad":"Cardiología","fecha":"2026-11-27T10:00:00",
-             "paquete":${archivo.readText(Charsets.UTF_8)}}
-        """.trimIndent()
-        val respuesta = enviar(cuerpo)
+
+        val respuesta = enviar(archivo.readText(Charsets.UTF_8))
+
         assertEquals(HttpStatusCode.Created, respuesta.status)
+    }
+
+    @Test
+    fun unaAutorizacionVencidaResponde403YNoGuardaNada() = probar {
+        val respuesta = enviar(cuerpo(diasFin = -1))
+
+        assertEquals(HttpStatusCode.Forbidden, respuesta.status)
+        val lista = Json.parseToJsonElement(client.get("/api/referencias").bodyAsText()).jsonArray
+        assertEquals(0, lista.size)
+    }
+
+    @Test
+    fun unaAutorizacionRevocadaResponde403() = probar {
+        val respuesta = enviar(cuerpo(estadoAutorizacion = "REVOCADA"))
+
+        assertEquals(HttpStatusCode.Forbidden, respuesta.status)
+    }
+
+    @Test
+    fun rechazaUnaAutorizacionConFechasInvalidasConUn400() = probar {
+        val respuesta = enviar(cuerpo(finAutorizacion = "mañana"))
+
+        assertEquals(HttpStatusCode.BadRequest, respuesta.status)
+    }
+
+    @Test
+    fun laRespuestaIncluyeLaAutorizacionQueRespaldaLaReferencia() = probar {
+        val id = idServidorDe(enviar(cuerpo(idAutorizacion = 7)).bodyAsText())
+
+        val detalle = Json.parseToJsonElement(client.get("/api/referencias/$id").bodyAsText())
+            .jsonObject["referencia"]!!.jsonObject
+
+        assertEquals(7, detalle["autorizacionId"]!!.jsonPrimitive.int)
+        assertEquals("VIGENTE", detalle["autorizacionEstado"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun unReintentoConUnaNuevaAutorizacionActualizaLaDelServidor() = probar {
+        val primera = enviar(cuerpo(idAutorizacion = 1))
+        val segunda = enviar(cuerpo(idAutorizacion = 2))
+
+        assertEquals(HttpStatusCode.Created, primera.status)
+        assertEquals(HttpStatusCode.OK, segunda.status)
+        val id = idServidorDe(primera.bodyAsText())
+        val detalle = Json.parseToJsonElement(client.get("/api/referencias/$id").bodyAsText())
+            .jsonObject["referencia"]!!.jsonObject
+        assertEquals(2, detalle["autorizacionId"]!!.jsonPrimitive.int)
     }
 }

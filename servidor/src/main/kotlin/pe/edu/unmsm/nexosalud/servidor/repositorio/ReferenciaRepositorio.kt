@@ -12,11 +12,13 @@ import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
+import org.jetbrains.exposed.sql.update
 import pe.edu.unmsm.nexosalud.servidor.database.ReferenciaRecibidaTabla
 import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaDetalleResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaResponse
+import pe.edu.unmsm.nexosalud.servidor.modelo.ReglasAutorizacion
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -38,6 +40,16 @@ class ReferenciaRepositorio {
                         existente[ReferenciaRecibidaTabla.especialidad] == datos.especialidad &&
                         existente[ReferenciaRecibidaTabla.fecha] == datos.fecha
                 if (mismosDatos) {
+                    // El reintento puede traer una autorización más reciente: la vigente manda
+                    ReferenciaRecibidaTabla.update(
+                        { ReferenciaRecibidaTabla.id eq existente[ReferenciaRecibidaTabla.id] }
+                    ) {
+                        it[ReferenciaRecibidaTabla.idAutorizacionOrigen] =
+                            datos.autorizacion.idAutorizacionOrigen
+                        it[ReferenciaRecibidaTabla.autorizacionInicio] = datos.autorizacion.fechaInicio
+                        it[ReferenciaRecibidaTabla.autorizacionFin] = datos.autorizacion.fechaFin
+                        it[ReferenciaRecibidaTabla.autorizacionEstado] = datos.autorizacion.estado
+                    }
                     Recepcion.Repetida(existente[ReferenciaRecibidaTabla.id])
                 } else {
                     Recepcion.Conflicto
@@ -52,6 +64,11 @@ class ReferenciaRepositorio {
                     it[ReferenciaRecibidaTabla.estado] = ESTADO_RECIBIDA
                     it[ReferenciaRecibidaTabla.fechaRecepcion] = ahoraIso()
                     it[ReferenciaRecibidaTabla.paquete] = datos.paquete.toString()
+                    it[ReferenciaRecibidaTabla.idAutorizacionOrigen] =
+                        datos.autorizacion.idAutorizacionOrigen
+                    it[ReferenciaRecibidaTabla.autorizacionInicio] = datos.autorizacion.fechaInicio
+                    it[ReferenciaRecibidaTabla.autorizacionFin] = datos.autorizacion.fechaFin
+                    it[ReferenciaRecibidaTabla.autorizacionEstado] = datos.autorizacion.estado
                 }
                 Recepcion.Nueva(nuevo[ReferenciaRecibidaTabla.id])
             }
@@ -61,25 +78,27 @@ class ReferenciaRepositorio {
 
     suspend fun listar(): List<ReferenciaResponse> =
         newSuspendedTransaction(Dispatchers.IO) {
+            val ahora = ReglasAutorizacion.ahora()
             ReferenciaRecibidaTabla.selectAll()
                 .orderBy(ReferenciaRecibidaTabla.id to SortOrder.DESC)
-                .map { it.aResponse() }
+                .map { it.aResponse(ahora) }
         }
 
     suspend fun obtenerPorId(id: Int): ReferenciaDetalleResponse? =
         newSuspendedTransaction(Dispatchers.IO) {
+            val ahora = ReglasAutorizacion.ahora()
             ReferenciaRecibidaTabla.selectAll()
                 .where { ReferenciaRecibidaTabla.id eq id }
                 .map { fila ->
                     ReferenciaDetalleResponse(
-                        referencia = fila.aResponse(),
+                        referencia = fila.aResponse(ahora),
                         paquete = Json.parseToJsonElement(fila[ReferenciaRecibidaTabla.paquete]).jsonObject
                     )
                 }
                 .singleOrNull()
         }
 
-    private fun ResultRow.aResponse() = ReferenciaResponse(
+    private fun ResultRow.aResponse(ahora: LocalDateTime) = ReferenciaResponse(
         id = this[ReferenciaRecibidaTabla.id],
         idReferenciaOrigen = this[ReferenciaRecibidaTabla.idReferenciaOrigen],
         origen = this[ReferenciaRecibidaTabla.origen],
@@ -87,7 +106,15 @@ class ReferenciaRepositorio {
         especialidad = this[ReferenciaRecibidaTabla.especialidad],
         fecha = this[ReferenciaRecibidaTabla.fecha],
         estado = this[ReferenciaRecibidaTabla.estado],
-        fechaRecepcion = this[ReferenciaRecibidaTabla.fechaRecepcion]
+        fechaRecepcion = this[ReferenciaRecibidaTabla.fechaRecepcion],
+        autorizacionId = this[ReferenciaRecibidaTabla.idAutorizacionOrigen],
+        autorizacionHasta = this[ReferenciaRecibidaTabla.autorizacionFin],
+        // El estado real hoy: una autorización guardada como vigente puede haber vencido
+        autorizacionEstado = ReglasAutorizacion.estadoEfectivo(
+            this[ReferenciaRecibidaTabla.autorizacionEstado],
+            this[ReferenciaRecibidaTabla.autorizacionFin],
+            ahora
+        )
     )
 
     private fun ahoraIso(): String =

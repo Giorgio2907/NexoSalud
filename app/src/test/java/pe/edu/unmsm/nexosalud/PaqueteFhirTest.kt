@@ -18,6 +18,8 @@ import pe.edu.unmsm.nexosalud.data.local.ResumenClinicoEntity
 import pe.edu.unmsm.nexosalud.data.local.ResumenConItems
 import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 import pe.edu.unmsm.nexosalud.data.local.TipoItem
+import pe.edu.unmsm.nexosalud.data.remote.AutorizacionRequest
+import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
 import java.io.File
 
 class PaqueteFhirTest {
@@ -146,6 +148,38 @@ class PaqueteFhirTest {
             Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), paquete) + "\n",
             Charsets.UTF_8
         )
+        assertTrue(archivo.exists())
+    }
+
+    // Contrato: la SOLICITUD COMPLETA que arma la app y que el servidor valida en sus pruebas.
+    // La fecha de fin es lejana para que el ejemplo no caduque.
+    @Test
+    fun generaLaSolicitudDeEjemploQueValidaElServidor() {
+        val solicitud = ReferenciaRequest(
+            idReferenciaOrigen = 1,
+            origen = "CMI El Progreso",
+            codigoPaciente = "PAC-0001",
+            especialidad = "Cardiología",
+            fecha = "2026-11-27T10:00:00",
+            autorizacion = AutorizacionRequest(
+                idAutorizacionOrigen = 1,
+                fechaInicio = "2026-11-27T10:00:00",
+                fechaFin = "2099-12-31T23:59:59",
+                estado = "VIGENTE"
+            ),
+            paquete = construir(
+                extra(2, TipoItem.ALERGIA, "Penicilina"),
+                extra(3, TipoItem.MEDICAMENTO, "Enalapril 10 mg")
+            )
+        )
+        val carpeta = File("../contrato").also { it.mkdirs() }
+        val archivo = File(carpeta, "solicitud-ejemplo.json")
+
+        archivo.writeText(
+            Json { prettyPrint = true }.encodeToString(ReferenciaRequest.serializer(), solicitud),
+            Charsets.UTF_8
+        )
+
         assertTrue(archivo.exists())
     }
 }

@@ -2,13 +2,25 @@ package pe.edu.unmsm.nexosalud.servidor.servicio
 
 import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
+import pe.edu.unmsm.nexosalud.servidor.modelo.ReglasAutorizacion
 import pe.edu.unmsm.nexosalud.servidor.repositorio.ReferenciaRepositorio
 import java.time.LocalDateTime
 
 class ReferenciaServicio(private val repositorio: ReferenciaRepositorio) {
 
-    suspend fun recibir(request: ReferenciaRequest): Recepcion =
-        repositorio.recibir(validar(request))
+    // RF10: antes de guardar, la autorización debe regir según la hora de Lima
+    suspend fun recibir(
+        request: ReferenciaRequest,
+        ahora: LocalDateTime = ReglasAutorizacion.ahora()
+    ): Recepcion {
+        val validada = validar(request)
+        val autorizacion = validada.autorizacion
+        val estado = ReglasAutorizacion.estadoEfectivo(
+            autorizacion.estado, autorizacion.fechaFin, ahora
+        )
+        if (estado != ReglasAutorizacion.VIGENTE) return Recepcion.SinAutorizacion
+        return repositorio.recibir(validada)
+    }
 
     // Valida y normaliza. Lanza IllegalArgumentException con un mensaje para el cliente.
     fun validar(request: ReferenciaRequest): ReferenciaRequest {
@@ -26,22 +38,45 @@ class ReferenciaServicio(private val repositorio: ReferenciaRepositorio) {
         require(especialidad.length in 3..60) { "La especialidad es obligatoria" }
 
         val fecha = request.fecha.trim()
-        require(runCatching { LocalDateTime.parse(fecha) }.isSuccess) {
-            "La fecha debe estar en formato ISO 8601"
-        }
+        require(fechaIso(fecha) != null) { "La fecha debe estar en formato ISO 8601" }
 
         ValidadorPaqueteFhir.validar(request.paquete, codigo)
+
+        val autorizacion = request.autorizacion
+        require(autorizacion.idAutorizacionOrigen > 0) {
+            "El identificador de la autorización no es válido"
+        }
+        val inicio = fechaIso(autorizacion.fechaInicio)
+        val fin = fechaIso(autorizacion.fechaFin)
+        require(inicio != null && fin != null && !fin.isBefore(inicio)) {
+            "Las fechas de la autorización no son válidas"
+        }
+        val estado = autorizacion.estado.trim()
+        require(estado in ESTADOS) { "El estado de la autorización no es válido" }
 
         return request.copy(
             origen = origen,
             codigoPaciente = codigo,
             especialidad = especialidad,
-            fecha = fecha
+            fecha = fecha,
+            autorizacion = autorizacion.copy(
+                fechaInicio = autorizacion.fechaInicio.trim(),
+                fechaFin = autorizacion.fechaFin.trim(),
+                estado = estado
+            )
         )
     }
+
+    private fun fechaIso(texto: String): LocalDateTime? =
+        runCatching { LocalDateTime.parse(texto.trim()) }.getOrNull()
 
     private companion object {
         // La misma regla que aplica la app al registrar un paciente
         val REGLA_CODIGO = Regex("^[A-Z0-9-]{4,20}$")
+        val ESTADOS = setOf(
+            ReglasAutorizacion.VIGENTE,
+            ReglasAutorizacion.REVOCADA,
+            ReglasAutorizacion.VENCIDA
+        )
     }
 }

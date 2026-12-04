@@ -5,12 +5,21 @@ import kotlinx.serialization.json.JsonObject
 
 // Se duplican a propósito en la app y en el servidor, como Persona en la bitácora del profesor
 @Serializable
+data class AutorizacionRequest(
+    val idAutorizacionOrigen: Int,
+    val fechaInicio: String,
+    val fechaFin: String,
+    val estado: String
+)
+
+@Serializable
 data class ReferenciaRequest(
     val idReferenciaOrigen: Int,
     val origen: String,
     val codigoPaciente: String,
     val especialidad: String,
     val fecha: String,
+    val autorizacion: AutorizacionRequest,
     val paquete: JsonObject
 )
 
@@ -33,7 +42,10 @@ data class ReferenciaResponse(
     val especialidad: String = "",
     val fecha: String = "",
     val estado: String = "",
-    val fechaRecepcion: String = ""
+    val fechaRecepcion: String = "",
+    val autorizacionId: Int = 0,
+    val autorizacionHasta: String = "",
+    val autorizacionEstado: String = ""
 )
 
 @Serializable

@@ -52,6 +52,10 @@ fun Application.configureRouting() {
                         HttpStatusCode.Conflict,
                         ErrorResponse("Ya existe una referencia con ese identificador y datos distintos")
                     )
+                    Recepcion.SinAutorizacion -> call.respond(
+                        HttpStatusCode.Forbidden,
+                        ErrorResponse("La autorización del paciente no está vigente")
+                    )
                 }
             } catch (e: IllegalArgumentException) {
                 call.respond(HttpStatusCode.BadRequest, ErrorResponse(e.message ?: "Dato inválido"))

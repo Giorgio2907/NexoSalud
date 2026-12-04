@@ -10,7 +10,7 @@ servidor Ktor.
 |---|---|
 | `app/` | App Android: UI, ViewModels, Room, cliente Ktor |
 | `servidor/` | Servidor Ktor del hospital (proyecto aparte, se abre en IntelliJ con JDK 21) |
-| `contrato/` | `paquete-ejemplo.json`: lo genera la app y lo valida el servidor |
+| `contrato/` | `paquete-ejemplo.json` y `solicitud-ejemplo.json`: los genera la app y los valida el servidor |
 
 ## Cómo ejecutarlo
 

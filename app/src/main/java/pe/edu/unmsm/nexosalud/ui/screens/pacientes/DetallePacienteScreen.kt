@@ -318,8 +318,15 @@ fun DetallePacienteScreen(
                     }
                 } else {
                     items(referencias, key = { "referencia-${it.referencia.id}" }) { vista ->
+                        // ¿Hay una autorización vigente para el hospital de esta referencia?
+                        val autorizado = autorizaciones.any {
+                            it.estado == EstadoAutorizacion.VIGENTE &&
+                                it.autorizacion.idEstablecimientoAutorizado ==
+                                vista.referencia.idEstablecimientoDestino
+                        }
                         TarjetaReferencia(
                             vista = vista,
+                            autorizado = autorizado,
                             enviando = enviandoId == vista.referencia.id,
                             bloqueado = enviandoId != null,
                             onEnviar = { idPorEnviar = vista.referencia.id },
@@ -563,12 +570,14 @@ private fun TarjetaResumen(registro: ResumenConAlerta) {
 @Composable
 private fun TarjetaReferencia(
     vista: ReferenciaVista,
+    autorizado: Boolean,
     enviando: Boolean,
     bloqueado: Boolean,
     onEnviar: () -> Unit,
     onVerPaquete: () -> Unit
 ) {
     val esquema = MaterialTheme.colorScheme
+    val pendiente = vista.referencia.estado == EstadoReferencia.REGISTRADA
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = esquema.surface),
@@ -598,12 +607,19 @@ private fun TarjetaReferencia(
                 style = MaterialTheme.typography.labelMedium,
                 color = esquema.onSurfaceVariant
             )
+            if (pendiente && !autorizado) {
+                AvisoUi(
+                    texto = "Falta una autorización vigente para este hospital: " +
+                        "regístrela para poder enviar",
+                    tipo = TipoAviso.INFO
+                )
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (vista.referencia.estado == EstadoReferencia.REGISTRADA) {
-                    Button(onClick = onEnviar, enabled = !bloqueado) {
+                if (pendiente) {
+                    Button(onClick = onEnviar, enabled = !bloqueado && autorizado) {
                         Text(if (enviando) "Enviando..." else "Enviar al hospital")
                     }
                 }

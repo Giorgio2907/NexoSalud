@@ -8,11 +8,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonObject
 import pe.edu.unmsm.nexosalud.data.auth.Sesion
 import pe.edu.unmsm.nexosalud.data.fhir.PaqueteFhir
+import pe.edu.unmsm.nexosalud.data.remote.AutorizacionRequest
 import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
 import pe.edu.unmsm.nexosalud.data.remote.Resultado
 import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
+import pe.edu.unmsm.nexosalud.data.local.AutorizacionDao
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Dao
+import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
 import pe.edu.unmsm.nexosalud.data.local.Especialidades
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoEntity
@@ -39,7 +42,8 @@ class ReferenciaRepository @Inject constructor(
     private val pacienteDao: PacienteDao,
     private val establecimientoDao: EstablecimientoDao,
     private val auth: AuthRepository,
-    private val api: ServidorApi
+    private val api: ServidorApi,
+    private val autorizacionDao: AutorizacionDao
 ) {
     val destinos: Flow<List<EstablecimientoEntity>> =
         establecimientoDao.listar().map { lista ->
@@ -138,19 +142,41 @@ class ReferenciaRepository @Inject constructor(
         return PaqueteFhir.construir(paciente, origen, resumen)
     }
 
-    // Envía la referencia con su paquete FHIR. Cambia a ENVIADA solo si el servidor confirma.
-    suspend fun enviar(idReferencia: Int): Resultado<ConfirmacionResponse> {
+    // Envía la referencia con su paquete FHIR y la autorización que la respalda.
+    // Cambia a ENVIADA solo si el servidor confirma.
+    suspend fun enviar(
+        idReferencia: Int,
+        ahora: LocalDateTime = LocalDateTime.now()
+    ): Resultado<ConfirmacionResponse> {
         val sesion = sesionCmi("Solo el personal del CMI envía referencias")
+
         val referencia = referenciaDao.buscarPorId(idReferencia)
             ?: throw IllegalArgumentException("La referencia no existe")
         require(referencia.idEstablecimientoOrigen == sesion.idEstablecimiento) {
             "La referencia pertenece a otro establecimiento"
         }
-        require(referencia.estado == EstadoReferencia.REGISTRADA) { "La referencia ya fue enviada" }
+        require(referencia.estado == EstadoReferencia.REGISTRADA) {
+            "La referencia ya fue enviada"
+        }
 
         val destino = establecimientoDao.buscarPorId(referencia.idEstablecimientoDestino)
             ?: throw IllegalArgumentException("El hospital de destino no existe")
-        require(destino.urlApi.isNotBlank()) { "Configure la dirección del hospital antes de enviar" }
+
+        // RF10: sin una autorización vigente para ESTE hospital no se envía nada.
+        // Se usa la hora real, no lo que muestre la pantalla.
+        val autorizacion = autorizacionDao.buscarVigente(
+            referencia.idPaciente,
+            destino.id,
+            EstadoAutorizacion.VIGENTE,
+            ReglasAutorizacion.aIso(ahora)
+        )
+        require(autorizacion != null && ReglasAutorizacion.estaVigente(autorizacion, ahora)) {
+            SIN_AUTORIZACION
+        }
+
+        require(destino.urlApi.isNotBlank()) {
+            "Configure la dirección del hospital antes de enviar"
+        }
 
         val paciente = pacienteDao.buscarPorId(referencia.idPaciente)
             ?: throw IllegalArgumentException("El paciente no existe")
@@ -161,6 +187,12 @@ class ReferenciaRepository @Inject constructor(
             codigoPaciente = paciente.codigoAnonimo,
             especialidad = referencia.especialidadSolicitada,
             fecha = referencia.fecha,
+            autorizacion = AutorizacionRequest(
+                idAutorizacionOrigen = autorizacion.id,
+                fechaInicio = autorizacion.fechaInicio,
+                fechaFin = autorizacion.fechaFin,
+                estado = EstadoAutorizacion.VIGENTE
+            ),
             paquete = paquetePara(idReferencia)
         )
 
@@ -200,5 +232,10 @@ class ReferenciaRepository @Inject constructor(
                 limpia.length in 9..200
         ) { "La dirección debe comenzar con http:// o https://" }
         return limpia
+    }
+
+    companion object {
+        const val SIN_AUTORIZACION =
+            "El paciente no tiene una autorización vigente para este hospital"
     }
 }

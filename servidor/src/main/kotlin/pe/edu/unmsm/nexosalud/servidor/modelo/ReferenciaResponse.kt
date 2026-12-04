@@ -12,7 +12,10 @@ data class ReferenciaResponse(
     val especialidad: String,
     val fecha: String,
     val estado: String,
-    val fechaRecepcion: String
+    val fechaRecepcion: String,
+    val autorizacionId: Int,
+    val autorizacionHasta: String,
+    val autorizacionEstado: String
 )
 
 @Serializable
