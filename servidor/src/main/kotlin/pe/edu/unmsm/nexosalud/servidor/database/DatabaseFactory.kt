@@ -17,7 +17,7 @@ object DatabaseFactory {
         )
 
         transaction {
-            SchemaUtils.create(ReferenciaRecibidaTabla)
+            SchemaUtils.create(ReferenciaRecibidaTabla, UsuarioServidorTabla)
         }
     }
 }

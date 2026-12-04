@@ -91,10 +91,13 @@ fun RecibidasScreen(viewModel: RecibidasViewModel, onAbrir: (Int) -> Unit) {
             is Carga.Fallo -> item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     AvisoUi(texto = actual.mensaje, tipo = TipoAviso.ERROR)
-                    OutlinedButton(
-                        onClick = viewModel::cargar,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Reintentar") }
+                    // Con la sesión vencida, reintentar no sirve: hay que volver a ingresar
+                    if (!actual.sesionVencida) {
+                        OutlinedButton(
+                            onClick = viewModel::cargar,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Reintentar") }
+                    }
                 }
             }
 

@@ -58,7 +58,7 @@ class RecibidasViewModel @Inject constructor(
         try {
             when (val r = bloque()) {
                 is Resultado.Exito -> Carga.Listo(r.datos)
-                is Resultado.Error -> Carga.Fallo(r.mensaje, r.denegado)
+                is Resultado.Error -> Carga.Fallo(r.mensaje, r.denegado, r.sesionVencida)
             }
         } catch (e: CancellationException) {
             throw e

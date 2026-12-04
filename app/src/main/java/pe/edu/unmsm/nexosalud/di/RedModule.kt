@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import pe.edu.unmsm.nexosalud.data.remote.AlmacenToken
 import pe.edu.unmsm.nexosalud.data.remote.HttpClienteFormat
 import pe.edu.unmsm.nexosalud.data.remote.KtorServidorApi
 import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
@@ -21,5 +22,6 @@ object RedModule {
 
     @Provides
     @Singleton
-    fun provideServidorApi(client: HttpClient): ServidorApi = KtorServidorApi(client)
+    fun provideServidorApi(client: HttpClient, almacen: AlmacenToken): ServidorApi =
+        KtorServidorApi(client, almacen)
 }

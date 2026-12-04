@@ -68,9 +68,16 @@ fun DetalleRecibidaScreen(
                             color = MaterialTheme.colorScheme.error
                         )
                     }
+                    if (actual.sesionVencida) {
+                        Text(
+                            "Sesión vencida",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     AvisoUi(texto = actual.mensaje, tipo = TipoAviso.ERROR)
-                    // Una denegación no se arregla reintentando
-                    if (!actual.denegado) {
+                    // Ni una denegación ni una sesión vencida se arreglan reintentando
+                    if (!actual.denegado && !actual.sesionVencida) {
                         OutlinedButton(
                             onClick = { viewModel.abrir(idServidor) },
                             modifier = Modifier.fillMaxWidth()

@@ -65,3 +65,15 @@ data class RevocacionResponse(
     val afectadas: Int = 0,
     val mensaje: String = ""
 )
+
+@Serializable
+data class LoginRequest(val usuario: String, val clave: String)
+
+@Serializable
+data class LoginResponse(
+    val token: String = "",
+    val expiraEnEpoch: Long = 0,
+    val usuario: String = "",
+    val rol: String = "",
+    val establecimiento: String = ""
+)

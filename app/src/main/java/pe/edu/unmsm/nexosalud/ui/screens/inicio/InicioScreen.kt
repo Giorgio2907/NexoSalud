@@ -27,12 +27,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import pe.edu.unmsm.nexosalud.data.auth.Sesion
+import pe.edu.unmsm.nexosalud.data.repository.EstadoSesionServidor
+import pe.edu.unmsm.nexosalud.ui.components.AvisoUi
+import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
 import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
 
 @Composable
 fun InicioScreen(
     sesion: Sesion,
+    estadoServidor: EstadoSesionServidor,
     referenciaViewModel: ReferenciaViewModel,
     onCerrarSesion: () -> Unit
 ) {
@@ -106,6 +113,8 @@ fun InicioScreen(
             }
         }
 
+        EstadoServidorAviso(estadoServidor)
+
         if (sesion.esCmi) {
             TarjetaServidor(referenciaViewModel)
         }
@@ -119,4 +128,31 @@ fun InicioScreen(
             Text("Cerrar sesión")
         }
     }
+}
+
+@Composable
+private fun EstadoServidorAviso(estado: EstadoSesionServidor) {
+    val ahora = System.currentTimeMillis() / 1000
+    val (texto, tipo) = when (estado) {
+        EstadoSesionServidor.Ninguna ->
+            "Sin sesión con el servidor" to TipoAviso.INFO
+
+        EstadoSesionServidor.Abriendo ->
+            "Abriendo sesión con el servidor..." to TipoAviso.INFO
+
+        is EstadoSesionServidor.Activa ->
+            if (ahora < estado.hastaEpoch) {
+                val hora = Instant.ofEpochSecond(estado.hastaEpoch)
+                    .atZone(ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofPattern("HH:mm"))
+                "Sesión con el servidor activa hasta las $hora" to TipoAviso.EXITO
+            } else {
+                "La sesión con el servidor venció: cierre sesión y vuelva a ingresar" to TipoAviso.ERROR
+            }
+
+        is EstadoSesionServidor.Fallida ->
+            "${estado.motivo}. Cierre sesión y vuelva a ingresar cuando el servidor esté " +
+                "disponible" to TipoAviso.ERROR
+    }
+    AvisoUi(texto = texto, tipo = tipo)
 }

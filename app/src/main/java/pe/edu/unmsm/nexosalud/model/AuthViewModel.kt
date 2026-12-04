@@ -9,14 +9,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import pe.edu.unmsm.nexosalud.data.auth.Sesion
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
+import pe.edu.unmsm.nexosalud.data.repository.EstadoSesionServidor
+import pe.edu.unmsm.nexosalud.data.repository.SesionServidorRepository
 import javax.inject.Inject
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
-    private val repository: AuthRepository
+    private val repository: AuthRepository,
+    private val sesionServidor: SesionServidorRepository
 ) : ViewModel() {
 
     val sesion: StateFlow<Sesion?> = repository.sesion
+    val estadoServidor: StateFlow<EstadoSesionServidor> = sesionServidor.estado
 
     private val _cargando = MutableStateFlow(false)
     val cargando: StateFlow<Boolean> = _cargando.asStateFlow()
@@ -30,7 +34,10 @@ class AuthViewModel @Inject constructor(
             _cargando.value = true
             _error.value = null
             try {
-                repository.iniciarSesion(usuario, clave)
+                val abierta = repository.iniciarSesion(usuario, clave)
+                // Con esa misma clave se abre sesión en el servidor, sin esperar:
+                // si el servidor está apagado, la app sigue funcionando localmente
+                launch { sesionServidor.abrir(abierta, usuario, clave) }
             } catch (e: IllegalArgumentException) {
                 _error.value = e.message
             } finally {
@@ -44,6 +51,8 @@ class AuthViewModel @Inject constructor(
     }
 
     fun cerrarSesion() {
+        val actual = repository.sesion.value
         repository.cerrarSesion()
+        viewModelScope.launch { sesionServidor.cerrar(actual) }
     }
 }

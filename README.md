@@ -49,6 +49,21 @@ En desarrollo, si se borran los datos de la app, los ids de las referencias vuel
 y el servidor responde 409 (idempotencia). Borrar `servidor/data/nexo_servidor.db`
 y reiniciar el servidor.
 
+## Seguridad del servidor
+
+El servidor autentica con JWT (vida de 30 minutos) y comprueba el rol en cada ruta.
+
+Variables de entorno (opcionales en desarrollo):
+
+| Variable | Para qué sirve |
+|---|---|
+| `NEXO_JWT_SECRET` | Secreto de firma del token (32 caracteres o más). Si falta, se genera uno aleatorio y los tokens dejan de valer al reiniciar |
+| `NEXO_CLAVE_DEMO` | Clave de las cuentas de demostración del servidor (8 o más caracteres). Si falta, `Nexo2026!` |
+| `NEXO_TOKEN_MINUTOS` | Vida del token en minutos (1 a 1440). Por defecto, 30 |
+
+Las cuentas `admin.cmi` y `admin.hospital` existen también en el servidor.
+Nunca suba un secreto real al repositorio.
+
 ## Limitaciones conocidas
 
 - El catálogo CIE-10 es una muestra de 30 códigos; las marcas de "no pertinente"
@@ -60,3 +75,5 @@ y reiniciar el servidor.
 - Se usa HTTP sin cifrar, solo en compilaciones debug.
 - La base de la app se recrea si cambia el esquema (migración destructiva).
 - Faltan autorización del paciente, auditoría, contrarreferencia y panel.
+- Sin TLS: la clave y el token viajan en claro. Es lo primero a resolver antes de un uso real.
+- Sin MFA ni refresh tokens. Con el token vencido hay que cerrar sesión y volver a ingresar.

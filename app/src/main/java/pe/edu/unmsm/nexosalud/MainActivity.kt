@@ -23,6 +23,7 @@ import pe.edu.unmsm.nexosalud.model.ResumenViewModel
 import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
 import pe.edu.unmsm.nexosalud.model.RecibidasViewModel
 import pe.edu.unmsm.nexosalud.model.AutorizacionViewModel
+import pe.edu.unmsm.nexosalud.data.repository.EstadoSesionServidor
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
@@ -48,13 +49,18 @@ class MainActivity : ComponentActivity() {
             NexoSaludTheme {
                 val sesion by authViewModel.sesion.collectAsState()
                 val actual = sesion
+                val estadoServidor by authViewModel.estadoServidor.collectAsState()
+
+                // Cuando la sesión con el servidor se abre, se reintentan los avisos de revocación
+                // pendientes (antes no había token y fallarían)
+                LaunchedEffect(estadoServidor) {
+                    if (estadoServidor is EstadoSesionServidor.Activa) {
+                        autorizacionViewModel.sincronizarRevocaciones()
+                    }
+                }
                 if (actual == null) {
                     LoginScreen(authViewModel)
                 } else {
-                    // Al iniciar sesión, se reintenta avisar las revocaciones que quedaron pendientes
-                    LaunchedEffect(actual.idUsuario) {
-                        autorizacionViewModel.sincronizarRevocaciones()
-                    }
                     AppNavigation(
                         sesion = actual,
                         pacienteViewModel = pacienteViewModel,
@@ -63,6 +69,7 @@ class MainActivity : ComponentActivity() {
                         referenciaViewModel = referenciaViewModel,
                         autorizacionViewModel = autorizacionViewModel,
                         recibidasViewModel = recibidasViewModel,
+                        estadoServidor = estadoServidor,
                         onCerrarSesion = {
                             pacienteViewModel.mensajeMostrado()
                             resumenViewModel.reiniciar()

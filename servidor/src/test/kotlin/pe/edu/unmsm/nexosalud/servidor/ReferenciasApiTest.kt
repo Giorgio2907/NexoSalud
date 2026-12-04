@@ -1,5 +1,6 @@
 package pe.edu.unmsm.nexosalud.servidor
 
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -7,38 +8,31 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.testing.ApplicationTestBuilder
-import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import pe.edu.unmsm.nexosalud.servidor.database.DatabaseFactory
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
 import pe.edu.unmsm.nexosalud.servidor.database.ReferenciaRecibidaTabla
-import kotlin.test.assertFalse
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReglasAutorizacion
-import java.time.format.DateTimeFormatter
 import java.io.File
+import java.time.format.DateTimeFormatter
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ReferenciasApiTest {
 
     @BeforeTest
-    fun prepararBaseTemporal() {
-        val archivo = File.createTempFile("nexo-servidor-", ".db")
-        archivo.deleteOnExit()
-        DatabaseFactory.init(archivo.absolutePath)
-    }
+    fun preparar() = Pruebas.prepararBase()
 
-    // Fecha de Lima desplazada en días: así las pruebas no dependen del día en que corren
+    // Fecha de Lima desplazada en días: las pruebas no dependen del día en que corren
     private fun fecha(dias: Long): String =
         ReglasAutorizacion.ahora().plusDays(dias).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
@@ -64,28 +58,23 @@ class ReferenciasApiTest {
         """.trimIndent()
     }
 
-    // "environment { config = ... }" evita que la prueba cargue application.yaml
-    // y los módulos se instalen dos veces
-    private fun probar(bloque: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
-        environment { config = MapApplicationConfig() }
-        application {
-            configurarSerializacion()
-            configureRouting()
-        }
-        bloque()
-    }
-
+    // Cada llamada se identifica con la cuenta que corresponde a su rol
     private suspend fun ApplicationTestBuilder.enviar(json: String) =
         client.post("/api/referencias") {
             contentType(ContentType.Application.Json)
+            bearerAuth(tokenDe("admin.cmi"))
             setBody(json)
         }
+
+    private suspend fun ApplicationTestBuilder.consultar(ruta: String) =
+        client.get(ruta) { bearerAuth(tokenDe("admin.hospital")) }
 
     private suspend fun ApplicationTestBuilder.revocar(
         origen: String = "CMI El Progreso",
         id: Int = 1
     ) = client.post("/api/autorizaciones/revocar") {
         contentType(ContentType.Application.Json)
+        bearerAuth(tokenDe("admin.cmi"))
         setBody("""{"origen":"$origen","idAutorizacionOrigen":$id}""")
     }
 
@@ -93,83 +82,94 @@ class ReferenciasApiTest {
         Json.parseToJsonElement(texto).jsonObject["idServidor"]!!.jsonPrimitive.int
 
     @Test
-    fun recibeUnaReferenciaNuevaYResponde201() = probar {
+    fun recibeUnaReferenciaNuevaYResponde201() = probarApi {
         val respuesta = enviar(cuerpo())
+
         assertEquals(HttpStatusCode.Created, respuesta.status)
         assertEquals(1, idServidorDe(respuesta.bodyAsText()))
     }
 
     @Test
-    fun elReintentoNoDuplicaYResponde200ConElMismoId() = probar {
+    fun elReintentoNoDuplicaYResponde200ConElMismoId() = probarApi {
         val primera = enviar(cuerpo())
         val segunda = enviar(cuerpo())
+
         assertEquals(HttpStatusCode.Created, primera.status)
         assertEquals(HttpStatusCode.OK, segunda.status)
         assertEquals(idServidorDe(primera.bodyAsText()), idServidorDe(segunda.bodyAsText()))
 
-        val lista = client.get("/api/referencias").bodyAsText()
+        val lista = consultar("/api/referencias").bodyAsText()
         assertEquals(1, Json.parseToJsonElement(lista).jsonArray.size)
     }
 
     @Test
-    fun unaMismaReferenciaConOtrosDatosResponde409() = probar {
+    fun unaMismaReferenciaConOtrosDatosResponde409() = probarApi {
         enviar(cuerpo())
+
         val respuesta = enviar(cuerpo(especialidad = "Neurología"))
+
         assertEquals(HttpStatusCode.Conflict, respuesta.status)
     }
 
     @Test
-    fun rechazaUnCodigoDePacienteConEspacios() = probar {
+    fun rechazaUnCodigoDePacienteConEspacios() = probarApi {
         val respuesta = enviar(cuerpo(codigo = "JUAN PEREZ"))
+
         assertEquals(HttpStatusCode.BadRequest, respuesta.status)
     }
 
     @Test
-    fun rechazaUnPaqueteQueNoEsUnBundleDocument() = probar {
+    fun rechazaUnPaqueteQueNoEsUnBundleDocument() = probarApi {
         val respuesta = enviar(cuerpo(tipoPaquete = "message"))
+
         assertEquals(HttpStatusCode.BadRequest, respuesta.status)
     }
 
     @Test
-    fun rechazaUnJsonMalformado() = probar {
+    fun rechazaUnJsonMalformado() = probarApi {
         val respuesta = enviar("esto no es json")
+
         assertEquals(HttpStatusCode.BadRequest, respuesta.status)
     }
 
     @Test
-    fun consultaLaReferenciaConSuPaquete() = probar {
+    fun consultaLaReferenciaConSuPaquete() = probarApi {
         val id = idServidorDe(enviar(cuerpo()).bodyAsText())
-        val respuesta = client.get("/api/referencias/$id")
-        assertEquals(HttpStatusCode.OK, respuesta.status)
 
+        val respuesta = consultar("/api/referencias/$id")
+
+        assertEquals(HttpStatusCode.OK, respuesta.status)
         val json = Json.parseToJsonElement(respuesta.bodyAsText()).jsonObject
         assertEquals("PAC-0001", json["referencia"]!!.jsonObject["codigoPaciente"]!!.jsonPrimitive.content)
         assertEquals("Bundle", json["paquete"]!!.jsonObject["resourceType"]!!.jsonPrimitive.content)
     }
 
     @Test
-    fun unaReferenciaInexistenteResponde404() = probar {
-        assertEquals(HttpStatusCode.NotFound, client.get("/api/referencias/999").status)
-        assertEquals(HttpStatusCode.BadRequest, client.get("/api/referencias/abc").status)
+    fun unaReferenciaInexistenteResponde404() = probarApi {
+        assertEquals(HttpStatusCode.NotFound, consultar("/api/referencias/999").status)
+        assertEquals(HttpStatusCode.BadRequest, consultar("/api/referencias/abc").status)
     }
 
     @Test
-    fun laListaIncluyeLasReferenciasRecibidas() = probar {
+    fun laListaIncluyeLasReferenciasRecibidas() = probarApi {
         enviar(cuerpo(id = 1))
         enviar(cuerpo(id = 2, especialidad = "Neurología"))
-        val lista = Json.parseToJsonElement(client.get("/api/referencias").bodyAsText()).jsonArray
+
+        val lista = Json.parseToJsonElement(consultar("/api/referencias").bodyAsText()).jsonArray
+
         assertEquals(2, lista.size)
     }
 
     @Test
-    fun saludResponde200() = probar {
+    fun saludResponde200() = probarApi {
         val respuesta = client.get("/salud")
+
         assertEquals(HttpStatusCode.OK, respuesta.status)
         assertTrue(respuesta.bodyAsText().contains("OK"))
     }
 
     @Test
-    fun recibeLaSolicitudRealGeneradaPorLaApp() = probar {
+    fun recibeLaSolicitudRealGeneradaPorLaApp() = probarApi {
         val archivo = File("../contrato/solicitud-ejemplo.json")
         assertTrue(
             archivo.exists(),
@@ -182,33 +182,33 @@ class ReferenciasApiTest {
     }
 
     @Test
-    fun unaAutorizacionVencidaResponde403YNoGuardaNada() = probar {
+    fun unaAutorizacionVencidaResponde403YNoGuardaNada() = probarApi {
         val respuesta = enviar(cuerpo(diasFin = -1))
 
         assertEquals(HttpStatusCode.Forbidden, respuesta.status)
-        val lista = Json.parseToJsonElement(client.get("/api/referencias").bodyAsText()).jsonArray
+        val lista = Json.parseToJsonElement(consultar("/api/referencias").bodyAsText()).jsonArray
         assertEquals(0, lista.size)
     }
 
     @Test
-    fun unaAutorizacionRevocadaResponde403() = probar {
+    fun unaAutorizacionRevocadaResponde403() = probarApi {
         val respuesta = enviar(cuerpo(estadoAutorizacion = "REVOCADA"))
 
         assertEquals(HttpStatusCode.Forbidden, respuesta.status)
     }
 
     @Test
-    fun rechazaUnaAutorizacionConFechasInvalidasConUn400() = probar {
+    fun rechazaUnaAutorizacionConFechasInvalidasConUn400() = probarApi {
         val respuesta = enviar(cuerpo(finAutorizacion = "mañana"))
 
         assertEquals(HttpStatusCode.BadRequest, respuesta.status)
     }
 
     @Test
-    fun laRespuestaIncluyeLaAutorizacionQueRespaldaLaReferencia() = probar {
+    fun laRespuestaIncluyeLaAutorizacionQueRespaldaLaReferencia() = probarApi {
         val id = idServidorDe(enviar(cuerpo(idAutorizacion = 7)).bodyAsText())
 
-        val detalle = Json.parseToJsonElement(client.get("/api/referencias/$id").bodyAsText())
+        val detalle = Json.parseToJsonElement(consultar("/api/referencias/$id").bodyAsText())
             .jsonObject["referencia"]!!.jsonObject
 
         assertEquals(7, detalle["autorizacionId"]!!.jsonPrimitive.int)
@@ -216,20 +216,20 @@ class ReferenciasApiTest {
     }
 
     @Test
-    fun unReintentoConUnaNuevaAutorizacionActualizaLaDelServidor() = probar {
+    fun unReintentoConUnaNuevaAutorizacionActualizaLaDelServidor() = probarApi {
         val primera = enviar(cuerpo(idAutorizacion = 1))
         val segunda = enviar(cuerpo(idAutorizacion = 2))
 
         assertEquals(HttpStatusCode.Created, primera.status)
         assertEquals(HttpStatusCode.OK, segunda.status)
         val id = idServidorDe(primera.bodyAsText())
-        val detalle = Json.parseToJsonElement(client.get("/api/referencias/$id").bodyAsText())
+        val detalle = Json.parseToJsonElement(consultar("/api/referencias/$id").bodyAsText())
             .jsonObject["referencia"]!!.jsonObject
         assertEquals(2, detalle["autorizacionId"]!!.jsonPrimitive.int)
     }
 
     @Test
-    fun consultarConUnaAutorizacionVencidaResponde403SinEntregarElPaquete() = probar {
+    fun consultarConUnaAutorizacionVencidaResponde403SinEntregarElPaquete() = probarApi {
         val id = idServidorDe(enviar(cuerpo()).bodyAsText())
         // Se simula el paso del tiempo: la fecha de fin queda en el pasado
         transaction {
@@ -238,25 +238,25 @@ class ReferenciasApiTest {
             }
         }
 
-        val respuesta = client.get("/api/referencias/$id")
+        val respuesta = consultar("/api/referencias/$id")
 
         assertEquals(HttpStatusCode.Forbidden, respuesta.status)
         assertFalse(respuesta.bodyAsText().contains("resourceType"))
     }
 
     @Test
-    fun laRevocacionCortaElAccesoDelHospital() = probar {
+    fun laRevocacionCortaElAccesoDelHospital() = probarApi {
         val id = idServidorDe(enviar(cuerpo()).bodyAsText())
-        assertEquals(HttpStatusCode.OK, client.get("/api/referencias/$id").status)
+        assertEquals(HttpStatusCode.OK, consultar("/api/referencias/$id").status)
 
         val revocacion = revocar(id = 1)
 
         assertEquals(HttpStatusCode.OK, revocacion.status)
-        assertEquals(HttpStatusCode.Forbidden, client.get("/api/referencias/$id").status)
+        assertEquals(HttpStatusCode.Forbidden, consultar("/api/referencias/$id").status)
     }
 
     @Test
-    fun revocarDosVecesEsSeguro() = probar {
+    fun revocarDosVecesEsSeguro() = probarApi {
         enviar(cuerpo())
 
         assertEquals(HttpStatusCode.OK, revocar(id = 1).status)
@@ -264,7 +264,7 @@ class ReferenciasApiTest {
     }
 
     @Test
-    fun revocarUnaAutorizacionSinReferenciasResponde200ConCero() = probar {
+    fun revocarUnaAutorizacionSinReferenciasResponde200ConCero() = probarApi {
         val respuesta = revocar(id = 99)
 
         assertEquals(HttpStatusCode.OK, respuesta.status)
@@ -274,17 +274,18 @@ class ReferenciasApiTest {
     }
 
     @Test
-    fun revocarConDatosInvalidosResponde400() = probar {
+    fun revocarConDatosInvalidosResponde400() = probarApi {
         val respuesta = client.post("/api/autorizaciones/revocar") {
             contentType(ContentType.Application.Json)
-            setBody("""{"origen":"","idAutorizacionOrigen":0}""")
+            bearerAuth(tokenDe("admin.cmi"))
+            setBody("""{"origen":"CMI El Progreso","idAutorizacionOrigen":0}""")
         }
 
         assertEquals(HttpStatusCode.BadRequest, respuesta.status)
     }
 
     @Test
-    fun unReintentoConLaAutorizacionYaRevocadaSigueDenegado() = probar {
+    fun unReintentoConLaAutorizacionYaRevocadaSigueDenegado() = probarApi {
         enviar(cuerpo())
         revocar(id = 1)
 
@@ -294,11 +295,11 @@ class ReferenciasApiTest {
     }
 
     @Test
-    fun laListaMuestraElEstadoRevocadoDeLaAutorizacion() = probar {
+    fun laListaMuestraElEstadoRevocadoDeLaAutorizacion() = probarApi {
         enviar(cuerpo())
         revocar(id = 1)
 
-        val lista = Json.parseToJsonElement(client.get("/api/referencias").bodyAsText()).jsonArray
+        val lista = Json.parseToJsonElement(consultar("/api/referencias").bodyAsText()).jsonArray
 
         assertEquals(
             "REVOCADA",

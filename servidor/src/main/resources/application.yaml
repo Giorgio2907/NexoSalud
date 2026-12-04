@@ -6,4 +6,5 @@ ktor:
     modules:
       - pe.edu.unmsm.nexosalud.servidor.DatabaseKt.configuracionInicial
       - pe.edu.unmsm.nexosalud.servidor.SerializacionKt.configurarSerializacion
+      - pe.edu.unmsm.nexosalud.servidor.AutenticacionKt.configurarAutenticacion
       - pe.edu.unmsm.nexosalud.servidor.RoutingKt.configureRouting

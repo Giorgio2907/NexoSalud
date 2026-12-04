@@ -18,6 +18,7 @@ import pe.edu.unmsm.nexosalud.data.local.ReferenciaEntity
 import pe.edu.unmsm.nexosalud.data.local.AutorizacionDao
 import pe.edu.unmsm.nexosalud.data.local.AutorizacionEntity
 import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionResponse
+import pe.edu.unmsm.nexosalud.data.remote.LoginResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaDetalleResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
@@ -144,6 +145,26 @@ class FakeReferenciaDao : ReferenciaDao {
 }
 
 class FakeServidorApi : ServidorApi {
+    var respuestaLogin: Resultado<LoginResponse> = Resultado.Exito(
+        LoginResponse("token-de-prueba", 4_102_444_800, "admin.cmi", "CMI", "CMI El Progreso")
+    )
+    val iniciosDeSesion = mutableListOf<Triple<String, String, String>>()
+    val cierres = mutableListOf<Pair<String, String>>()
+
+    override suspend fun iniciarSesion(
+        direccion: String,
+        usuario: String,
+        clave: String
+    ): Resultado<LoginResponse> {
+        iniciosDeSesion += Triple(direccion, usuario, clave)
+        return respuestaLogin
+    }
+
+    override suspend fun cerrarSesion(direccion: String, token: String): Resultado<Unit> {
+        cierres += direccion to token
+        return Resultado.Exito(Unit)
+    }
+
     var respuesta: Resultado<ConfirmacionResponse> =
         Resultado.Exito(ConfirmacionResponse(1, 1, "Referencia recibida"))
     var respuestaProbar: Resultado<String> = Resultado.Exito("OK")

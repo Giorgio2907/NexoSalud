@@ -3,6 +3,7 @@ package pe.edu.unmsm.nexosalud.data.remote
 import android.util.Log
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -15,6 +16,10 @@ import kotlinx.coroutines.CancellationException
 import java.io.IOException
 
 interface ServidorApi {
+    suspend fun iniciarSesion(direccion: String, usuario: String, clave: String): Resultado<LoginResponse>
+
+    suspend fun cerrarSesion(direccion: String, token: String): Resultado<Unit>
+
     suspend fun enviarReferencia(
         direccion: String,
         request: ReferenciaRequest
@@ -32,49 +37,54 @@ interface ServidorApi {
     ): Resultado<RevocacionResponse>
 }
 
-class KtorServidorApi(private val client: HttpClient) : ServidorApi {
+class KtorServidorApi(
+    private val client: HttpClient,
+    private val almacen: AlmacenToken
+) : ServidorApi {
+
+    override suspend fun iniciarSesion(
+        direccion: String,
+        usuario: String,
+        clave: String
+    ): Resultado<LoginResponse> = llamar {
+        val respuesta = client.post("${base(direccion)}/api/auth/login") {
+            contentType(ContentType.Application.Json)
+            setBody(LoginRequest(usuario, clave))
+        }
+        // Un 401 aquí es "clave incorrecta", no "sesión vencida": se muestra el mensaje del servidor
+        if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<LoginResponse>())
+        else Resultado.Error(mensajeDe(respuesta))
+    }
+
+    override suspend fun cerrarSesion(direccion: String, token: String): Resultado<Unit> = llamar {
+        val respuesta = client.post("${base(direccion)}/api/auth/logout") { bearerAuth(token) }
+        if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(Unit)
+        else Resultado.Error(mensajeDe(respuesta))
+    }
 
     override suspend fun enviarReferencia(
         direccion: String,
         request: ReferenciaRequest
-    ): Resultado<ConfirmacionResponse> =
-        try {
-            val respuesta = client.post("${direccion.trimEnd('/')}/api/referencias") {
-                contentType(ContentType.Application.Json)
-                setBody(request)
-            }
-            when (respuesta.status) {
-                HttpStatusCode.Created, HttpStatusCode.OK ->
-                    Resultado.Exito(respuesta.body<ConfirmacionResponse>())
-                else -> Resultado.Error(
-                    mensajeDe(respuesta),
-                    denegado = respuesta.status == HttpStatusCode.Forbidden
-                )
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            registrar("Sin conexión con el servidor", e)
-            Resultado.Error(SIN_CONEXION)
-        } catch (e: Exception) {
-            registrar("Respuesta inesperada", e)
-            Resultado.Error("Respuesta inesperada del servidor")
+    ): Resultado<ConfirmacionResponse> = conSesion { token ->
+        val respuesta = client.post("${base(direccion)}/api/referencias") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(request)
         }
+        when (respuesta.status) {
+            HttpStatusCode.Created, HttpStatusCode.OK ->
+                Resultado.Exito(respuesta.body<ConfirmacionResponse>())
 
-    override suspend fun probarConexion(direccion: String): Resultado<String> =
-        try {
-            val respuesta = client.get("${direccion.trimEnd('/')}/salud")
-            if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.bodyAsText())
-            else Resultado.Error("El servidor respondió con el código ${respuesta.status.value}")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            registrar("Sin conexión con el servidor", e)
-            Resultado.Error(SIN_CONEXION)
-        } catch (e: Exception) {
-            registrar("Dirección inválida", e)
-            Resultado.Error("La dirección del servidor no es válida")
+            else -> errorDe(respuesta)
         }
+    }
+
+    // /salud es público: no necesita sesión
+    override suspend fun probarConexion(direccion: String): Resultado<String> = llamar {
+        val respuesta = client.get("${base(direccion)}/salud")
+        if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.bodyAsText())
+        else Resultado.Error("El servidor respondió con el código ${respuesta.status.value}")
+    }
 
     override suspend fun listarReferencias(direccion: String): Resultado<List<ReferenciaResponse>> =
         obtener(direccion, "/api/referencias")
@@ -82,38 +92,40 @@ class KtorServidorApi(private val client: HttpClient) : ServidorApi {
     override suspend fun obtenerReferencia(
         direccion: String,
         id: Int
-    ): Resultado<ReferenciaDetalleResponse> = obtener(direccion, "/api/referencias/$id")
-
-    // GET genérico: el tipo de respuesta lo decide quien llama
-    private suspend inline fun <reified T> obtener(direccion: String, ruta: String): Resultado<T> =
-        try {
-            val respuesta = client.get("${direccion.trimEnd('/')}$ruta")
-            if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<T>())
-            else Resultado.Error(
-                mensajeDe(respuesta),
-                denegado = respuesta.status == HttpStatusCode.Forbidden
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            registrar("Sin conexión con el servidor", e)
-            Resultado.Error(SIN_CONEXION)
-        } catch (e: Exception) {
-            registrar("Respuesta inesperada", e)
-            Resultado.Error("Respuesta inesperada del servidor")
-        }
+    ): Resultado<ReferenciaDetalleResponse> =
+        obtener(direccion, "/api/referencias/$id")
 
     override suspend fun revocarAutorizacion(
         direccion: String,
         request: RevocacionRequest
-    ): Resultado<RevocacionResponse> =
+    ): Resultado<RevocacionResponse> = conSesion { token ->
+        val respuesta = client.post("${base(direccion)}/api/autorizaciones/revocar") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<RevocacionResponse>())
+        else errorDe(respuesta)
+    }
+
+    // GET autenticado genérico: el tipo de respuesta lo decide quien llama
+    private suspend inline fun <reified T> obtener(direccion: String, ruta: String): Resultado<T> =
+        conSesion { token ->
+            val respuesta = client.get("${base(direccion)}$ruta") { bearerAuth(token) }
+            if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<T>())
+            else errorDe(respuesta)
+        }
+
+    // Las llamadas protegidas exigen un token que todavía no haya vencido
+    private suspend fun <T> conSesion(bloque: suspend (token: String) -> Resultado<T>): Resultado<T> {
+        val token = almacen.vigente()
+            ?: return Resultado.Error(SESION_VENCIDA, sesionVencida = true)
+        return llamar { bloque(token) }
+    }
+
+    private suspend fun <T> llamar(bloque: suspend () -> Resultado<T>): Resultado<T> =
         try {
-            val respuesta = client.post("${direccion.trimEnd('/')}/api/autorizaciones/revocar") {
-                contentType(ContentType.Application.Json)
-                setBody(request)
-            }
-            if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<RevocacionResponse>())
-            else Resultado.Error(mensajeDe(respuesta))
+            bloque()
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
@@ -122,6 +134,14 @@ class KtorServidorApi(private val client: HttpClient) : ServidorApi {
         } catch (e: Exception) {
             Log.e("API", "Respuesta inesperada", e)
             Resultado.Error("Respuesta inesperada del servidor")
+        }
+
+    // 401: el token no sirve o venció. 403: tiene sesión, pero no permiso.
+    private suspend fun errorDe(respuesta: HttpResponse): Resultado.Error =
+        when (respuesta.status) {
+            HttpStatusCode.Unauthorized -> Resultado.Error(SESION_VENCIDA, sesionVencida = true)
+            HttpStatusCode.Forbidden -> Resultado.Error(mensajeDe(respuesta), denegado = true)
+            else -> Resultado.Error(mensajeDe(respuesta))
         }
 
     // Si el servidor mandó un ErrorResponse, se muestra su mensaje
@@ -136,12 +156,11 @@ class KtorServidorApi(private val client: HttpClient) : ServidorApi {
         return detalle.ifBlank { "El servidor respondió con el código ${respuesta.status.value}" }
     }
 
-    // En las pruebas locales Log no existe; isReturnDefaultValues lo vuelve inofensivo
-    private fun registrar(texto: String, e: Exception) {
-        Log.e("API", texto, e)
-    }
+    private fun base(direccion: String) = direccion.trimEnd('/')
 
     private companion object {
         const val SIN_CONEXION = "No se pudo conectar con el servidor"
+        const val SESION_VENCIDA =
+            "La sesión con el servidor venció o no se pudo abrir: cierre sesión y vuelva a ingresar"
     }
 }

@@ -36,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import pe.edu.unmsm.nexosalud.data.auth.Sesion
+import pe.edu.unmsm.nexosalud.data.repository.EstadoSesionServidor
 import pe.edu.unmsm.nexosalud.model.DiagnosticoViewModel
 import pe.edu.unmsm.nexosalud.model.PacienteViewModel
 import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
@@ -62,6 +63,7 @@ fun AppNavigation(
     referenciaViewModel: ReferenciaViewModel,
     autorizacionViewModel: AutorizacionViewModel,
     recibidasViewModel: RecibidasViewModel,
+    estadoServidor: EstadoSesionServidor,
     onCerrarSesion: () -> Unit
 ) {
     val navController = rememberNavController()
@@ -128,7 +130,9 @@ fun AppNavigation(
             startDestination = Routes.Inicio.ruta,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(Routes.Inicio.ruta) { InicioScreen(sesion, referenciaViewModel, onCerrarSesion) }
+            composable(Routes.Inicio.ruta) {
+                InicioScreen(sesion, estadoServidor, referenciaViewModel, onCerrarSesion)
+            }
 
             if (sesion.esHospital) {
                 composable(Routes.Recibidas.ruta) {

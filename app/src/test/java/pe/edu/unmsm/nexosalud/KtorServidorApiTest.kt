@@ -19,6 +19,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pe.edu.unmsm.nexosalud.data.remote.AutorizacionRequest
+import pe.edu.unmsm.nexosalud.data.remote.AlmacenToken
+import pe.edu.unmsm.nexosalud.data.remote.TokenServidor
 import pe.edu.unmsm.nexosalud.data.remote.HttpClienteFormat
 import pe.edu.unmsm.nexosalud.data.remote.KtorServidorApi
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
@@ -39,12 +41,19 @@ class KtorServidorApiTest {
         paquete = JsonObject(mapOf("resourceType" to JsonPrimitive("Bundle")))
     )
 
+    private val almacen = AlmacenToken().apply {
+        guardar(TokenServidor("tok", 4_102_444_800, "admin.cmi", "CMI"))
+    }
+
+    private fun apiCon(motor: MockEngine, almacen: AlmacenToken = this.almacen): ServidorApi =
+        KtorServidorApi(HttpClienteFormat.crear(motor), almacen)
+
     private fun api(
         estado: HttpStatusCode,
         cuerpo: String,
         alRecibir: (HttpRequestData) -> Unit = {}
-    ): ServidorApi {
-        val motor = MockEngine { peticion ->
+    ): ServidorApi = apiCon(
+        MockEngine { peticion ->
             alRecibir(peticion)
             respond(
                 content = cuerpo,
@@ -52,8 +61,7 @@ class KtorServidorApiTest {
                 headers = headersOf(HttpHeaders.ContentType, "application/json")
             )
         }
-        return KtorServidorApi(HttpClienteFormat.crear(motor))
-    }
+    )
 
     @Test
     fun un201ProduceExitoConElIdDelServidor() = runBlocking {
@@ -99,7 +107,7 @@ class KtorServidorApiTest {
     @Test
     fun siNoHayConexionDevuelveErrorEnVezDeLanzarUnaExcepcion() = runBlocking {
         val motor = MockEngine { throw ConnectException("Conexión rechazada") }
-        val api = KtorServidorApi(HttpClienteFormat.crear(motor))
+        val api = apiCon(motor)
         val resultado = api.enviarReferencia("http://10.0.2.2:8080", solicitud)
         assertEquals(Resultado.Error("No se pudo conectar con el servidor"), resultado)
     }
@@ -203,10 +211,101 @@ class KtorServidorApiTest {
     @Test
     fun revocarSinConexionDevuelveError() = runBlocking {
         val motor = MockEngine { throw ConnectException("Conexión rechazada") }
-        val api = KtorServidorApi(HttpClienteFormat.crear(motor))
+        val api = apiCon(motor)
 
         val resultado = api.revocarAutorizacion("http://10.0.2.2:8080", RevocacionRequest("CMI", 1))
 
         assertEquals(Resultado.Error("No se pudo conectar con el servidor"), resultado)
+    }
+
+    @Test
+    fun lasLlamadasAutenticadasLlevanElTokenEnLaCabecera() = runBlocking {
+        var recibida: HttpRequestData? = null
+        val api = api(
+            HttpStatusCode.Created,
+            """{"idServidor":1,"idReferenciaOrigen":5,"mensaje":"ok"}"""
+        ) { recibida = it }
+
+        api.enviarReferencia("http://10.0.2.2:8080", solicitud)
+
+        assertEquals("Bearer tok", recibida!!.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun sinTokenNoLlamaAlServidorYPideIniciarSesion() = runBlocking {
+        var llamado = false
+        val api = apiCon(
+            MockEngine {
+                llamado = true
+                respond("{}", HttpStatusCode.OK)
+            },
+            AlmacenToken()
+        )
+
+        val resultado = api.enviarReferencia("http://10.0.2.2:8080", solicitud)
+
+        assertTrue((resultado as Resultado.Error).sesionVencida)
+        assertEquals(false, llamado)
+    }
+
+    @Test
+    fun un401MarcaLaSesionComoVencida() = runBlocking {
+        val api = api(HttpStatusCode.Unauthorized, """{"mensaje":"Sesión no válida o vencida"}""")
+
+        val resultado = api.listarReferencias("http://10.0.2.2:8080")
+
+        assertTrue((resultado as Resultado.Error).sesionVencida)
+    }
+
+    @Test
+    fun iniciarSesionDevuelveElTokenYNoLlevaCabeceraDeAutorizacion() = runBlocking {
+        var recibida: HttpRequestData? = null
+        val api = api(
+            HttpStatusCode.OK,
+            """{"token":"abc","expiraEnEpoch":4102444800,"usuario":"admin.cmi",
+                "rol":"CMI","establecimiento":"CMI El Progreso"}"""
+        ) { recibida = it }
+
+        val resultado = api.iniciarSesion("http://10.0.2.2:8080", "admin.cmi", "Nexo2026!")
+
+        assertEquals("/api/auth/login", recibida!!.url.encodedPath)
+        assertEquals(null, recibida!!.headers[HttpHeaders.Authorization])
+        assertEquals("abc", (resultado as Resultado.Exito).datos.token)
+    }
+
+    @Test
+    fun iniciarSesionConClaveIncorrectaMuestraElMensajeDelServidor() = runBlocking {
+        val api = api(HttpStatusCode.Unauthorized, """{"mensaje":"Usuario o clave incorrectos"}""")
+
+        val resultado = api.iniciarSesion("http://10.0.2.2:8080", "admin.cmi", "mala")
+
+        // Un 401 de login no es "sesión vencida"
+        assertEquals(Resultado.Error("Usuario o clave incorrectos"), resultado)
+    }
+
+    @Test
+    fun iniciarSesionBloqueadoMuestraElMensajeDelServidor() = runBlocking {
+        val api = api(
+            HttpStatusCode.TooManyRequests,
+            """{"mensaje":"Demasiados intentos fallidos: espere 120 segundos"}"""
+        )
+
+        val resultado = api.iniciarSesion("http://10.0.2.2:8080", "admin.cmi", "mala")
+
+        assertEquals(
+            Resultado.Error("Demasiados intentos fallidos: espere 120 segundos"),
+            resultado
+        )
+    }
+
+    @Test
+    fun cerrarSesionUsaElTokenIndicadoYNoElDelAlmacen() = runBlocking {
+        var recibida: HttpRequestData? = null
+        val api = api(HttpStatusCode.OK, """{"mensaje":"Sesión cerrada"}""") { recibida = it }
+
+        api.cerrarSesion("http://10.0.2.2:8080", "token-anterior")
+
+        assertEquals("/api/auth/logout", recibida!!.url.encodedPath)
+        assertEquals("Bearer token-anterior", recibida!!.headers[HttpHeaders.Authorization])
     }
 }
