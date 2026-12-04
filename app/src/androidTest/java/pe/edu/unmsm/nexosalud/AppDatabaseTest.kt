@@ -28,6 +28,9 @@ import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 import pe.edu.unmsm.nexosalud.data.local.TipoItem
 import pe.edu.unmsm.nexosalud.data.local.EstadoReferencia
 import pe.edu.unmsm.nexosalud.data.local.ReferenciaEntity
+import pe.edu.unmsm.nexosalud.data.local.AutorizacionEntity
+import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
+import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
 
 @RunWith(AndroidJUnit4::class)
 class AppDatabaseTest {
@@ -324,5 +327,118 @@ class AppDatabaseTest {
         val dao = db.establecimientoDao()
         dao.actualizarUrlApi(hospital, "http://192.168.1.10:8080")
         assertEquals("http://192.168.1.10:8080", dao.buscarPorId(hospital)?.urlApi)
+    }
+
+    // Devuelve: paciente, hospital y usuario del CMI
+    private suspend fun prepararAutorizaciones(): Triple<Int, Int, Int> {
+        val cmi = db.establecimientoDao().insertar(
+            EstablecimientoEntity(nombre = "CMI", tipo = TipoEstablecimiento.CMI)
+        ).toInt()
+        val hospital = db.establecimientoDao().insertar(
+            EstablecimientoEntity(nombre = "Hospital", tipo = TipoEstablecimiento.HOSPITAL)
+        ).toInt()
+        val paciente = db.pacienteDao().insertar(
+            PacienteEntity(codigoAnonimo = "PAC-0001", fechaRegistro = "2026-11-27T08:00:00")
+        ).toInt()
+        val usuario = db.usuarioDao().insertar(
+            UsuarioEntity(idEstablecimiento = cmi, nombreUsuario = "admin.cmi", claveHash = "x")
+        ).toInt()
+        return Triple(paciente, hospital, usuario)
+    }
+
+    private fun autorizacion(
+        paciente: Int,
+        hospital: Int,
+        usuario: Int,
+        fin: String,
+        estado: String = EstadoAutorizacion.VIGENTE
+    ) = AutorizacionEntity(
+        idPaciente = paciente,
+        idEstablecimientoAutorizado = hospital,
+        idUsuarioRegistro = usuario,
+        fechaInicio = "2026-11-27T10:00:00",
+        fechaFin = fin,
+        estado = estado
+    )
+
+    @Test
+    fun guardaYListaLasAutorizacionesDelPacienteDeLaMasNuevaALaMasAntigua() = runBlocking {
+        val (paciente, hospital, usuario) = prepararAutorizaciones()
+        val dao = db.autorizacionDao()
+        dao.insertar(autorizacion(paciente, hospital, usuario, "2026-12-27T10:00:00"))
+        dao.insertar(autorizacion(paciente, hospital, usuario, "2027-02-25T10:00:00"))
+
+        val lista = dao.listarPorPaciente(paciente).first()
+
+        assertEquals(2, lista.size)
+        assertEquals("2027-02-25T10:00:00", lista[0].fechaFin)
+    }
+
+    @Test
+    fun buscarVigenteIgnoraLasVencidasLasRevocadasYLasQueYaPasaron() = runBlocking {
+        val (paciente, hospital, usuario) = prepararAutorizaciones()
+        val dao = db.autorizacionDao()
+        val buena = dao.insertar(
+            autorizacion(paciente, hospital, usuario, "2026-12-27T10:00:00")
+        ).toInt()
+        dao.insertar(
+            autorizacion(paciente, hospital, usuario, "2027-12-27T10:00:00", EstadoAutorizacion.REVOCADA)
+        )
+        dao.insertar(autorizacion(paciente, hospital, usuario, "2026-11-01T10:00:00"))
+
+        val hoy = dao.buscarVigente(paciente, hospital, EstadoAutorizacion.VIGENTE, "2026-11-28T00:00:00")
+        val despues = dao.buscarVigente(paciente, hospital, EstadoAutorizacion.VIGENTE, "2027-01-01T00:00:00")
+
+        assertEquals(buena, hoy?.id)
+        assertNull(despues)
+    }
+
+    @Test
+    fun vencerCaducadasCambiaSoloLasQueYaPasaronSuFechaFin() = runBlocking {
+        val (paciente, hospital, usuario) = prepararAutorizaciones()
+        val dao = db.autorizacionDao()
+        val pasada = dao.insertar(
+            autorizacion(paciente, hospital, usuario, "2026-11-01T10:00:00")
+        ).toInt()
+        val futura = dao.insertar(
+            autorizacion(paciente, hospital, usuario, "2026-12-27T10:00:00")
+        ).toInt()
+
+        val cambiadas = dao.vencerCaducadas(
+            "2026-11-28T00:00:00", EstadoAutorizacion.VIGENTE, EstadoAutorizacion.VENCIDA
+        )
+
+        assertEquals(1, cambiadas)
+        assertEquals(EstadoAutorizacion.VENCIDA, dao.buscarPorId(pasada)?.estado)
+        assertEquals(EstadoAutorizacion.VIGENTE, dao.buscarPorId(futura)?.estado)
+    }
+
+    @Test
+    fun unaAutorizacionSoloSePuedeRevocarUnaVez() = runBlocking {
+        val (paciente, hospital, usuario) = prepararAutorizaciones()
+        val dao = db.autorizacionDao()
+        val id = dao.insertar(
+            autorizacion(paciente, hospital, usuario, "2026-12-27T10:00:00")
+        ).toInt()
+
+        val primera = dao.cambiarEstado(id, EstadoAutorizacion.VIGENTE, EstadoAutorizacion.REVOCADA)
+        val segunda = dao.cambiarEstado(id, EstadoAutorizacion.VIGENTE, EstadoAutorizacion.REVOCADA)
+
+        assertEquals(1, primera)
+        assertEquals(0, segunda)
+        assertEquals(EstadoAutorizacion.REVOCADA, dao.buscarPorId(id)?.estado)
+    }
+
+    @Test
+    fun laBaseRechazaUnaAutorizacionConPacienteInexistente() = runBlocking {
+        val (_, hospital, usuario) = prepararAutorizaciones()
+        try {
+            db.autorizacionDao().insertar(
+                autorizacion(999, hospital, usuario, "2026-12-27T10:00:00")
+            )
+            fail("La base debió rechazar un paciente que no existe")
+        } catch (e: SQLiteConstraintException) {
+            // Esperado: la clave foránea a paciente hace su trabajo
+        }
     }
 }

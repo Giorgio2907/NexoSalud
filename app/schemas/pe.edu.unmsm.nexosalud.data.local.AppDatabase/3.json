@@ -1,0 +1,596 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "710fbaad4e48edb54ef653ba0527c1b6",
+    "entities": [
+      {
+        "tableName": "establecimiento",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id_establecimiento` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nombre` TEXT NOT NULL, `tipo` TEXT NOT NULL, `url_api` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id_establecimiento",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nombre",
+            "columnName": "nombre",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tipo",
+            "columnName": "tipo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "urlApi",
+            "columnName": "url_api",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id_establecimiento"
+          ]
+        }
+      },
+      {
+        "tableName": "paciente",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id_paciente` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `codigo_anonimizado` TEXT NOT NULL, `fecha_registro` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id_paciente",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "codigoAnonimo",
+            "columnName": "codigo_anonimizado",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaRegistro",
+            "columnName": "fecha_registro",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id_paciente"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_paciente_codigo_anonimizado",
+            "unique": true,
+            "columnNames": [
+              "codigo_anonimizado"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_paciente_codigo_anonimizado` ON `${TABLE_NAME}` (`codigo_anonimizado`)"
+          }
+        ]
+      },
+      {
+        "tableName": "diagnostico_cie10",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`codigo` TEXT NOT NULL, `descripcion` TEXT NOT NULL, `no_pertinente` INTEGER NOT NULL, PRIMARY KEY(`codigo`))",
+        "fields": [
+          {
+            "fieldPath": "codigo",
+            "columnName": "codigo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "descripcion",
+            "columnName": "descripcion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noPertinente",
+            "columnName": "no_pertinente",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "codigo"
+          ]
+        }
+      },
+      {
+        "tableName": "usuario",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id_usuario` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `id_establecimiento` INTEGER NOT NULL, `nombre_usuario` TEXT NOT NULL, `clave_hash` TEXT NOT NULL, FOREIGN KEY(`id_establecimiento`) REFERENCES `establecimiento`(`id_establecimiento`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id_usuario",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idEstablecimiento",
+            "columnName": "id_establecimiento",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nombreUsuario",
+            "columnName": "nombre_usuario",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "claveHash",
+            "columnName": "clave_hash",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id_usuario"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_usuario_id_establecimiento",
+            "unique": false,
+            "columnNames": [
+              "id_establecimiento"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_usuario_id_establecimiento` ON `${TABLE_NAME}` (`id_establecimiento`)"
+          },
+          {
+            "name": "index_usuario_nombre_usuario",
+            "unique": true,
+            "columnNames": [
+              "nombre_usuario"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_usuario_nombre_usuario` ON `${TABLE_NAME}` (`nombre_usuario`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "establecimiento",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id_establecimiento"
+            ],
+            "referencedColumns": [
+              "id_establecimiento"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "resumen_clinico",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id_resumen` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `id_paciente` INTEGER NOT NULL, `id_establecimiento_origen` INTEGER NOT NULL, `fecha_generacion` TEXT NOT NULL, FOREIGN KEY(`id_paciente`) REFERENCES `paciente`(`id_paciente`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`id_establecimiento_origen`) REFERENCES `establecimiento`(`id_establecimiento`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id_resumen",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idPaciente",
+            "columnName": "id_paciente",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idEstablecimientoOrigen",
+            "columnName": "id_establecimiento_origen",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaGeneracion",
+            "columnName": "fecha_generacion",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id_resumen"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_resumen_clinico_id_paciente",
+            "unique": false,
+            "columnNames": [
+              "id_paciente"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_resumen_clinico_id_paciente` ON `${TABLE_NAME}` (`id_paciente`)"
+          },
+          {
+            "name": "index_resumen_clinico_id_establecimiento_origen",
+            "unique": false,
+            "columnNames": [
+              "id_establecimiento_origen"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_resumen_clinico_id_establecimiento_origen` ON `${TABLE_NAME}` (`id_establecimiento_origen`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "paciente",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id_paciente"
+            ],
+            "referencedColumns": [
+              "id_paciente"
+            ]
+          },
+          {
+            "table": "establecimiento",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id_establecimiento_origen"
+            ],
+            "referencedColumns": [
+              "id_establecimiento"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "item_clinico",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id_item` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `id_resumen` INTEGER NOT NULL, `codigo_cie10` TEXT, `tipo` TEXT NOT NULL, `descripcion` TEXT NOT NULL, `fecha_registro` TEXT NOT NULL, FOREIGN KEY(`id_resumen`) REFERENCES `resumen_clinico`(`id_resumen`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`codigo_cie10`) REFERENCES `diagnostico_cie10`(`codigo`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id_item",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idResumen",
+            "columnName": "id_resumen",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "codigoCie10",
+            "columnName": "codigo_cie10",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tipo",
+            "columnName": "tipo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "descripcion",
+            "columnName": "descripcion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaRegistro",
+            "columnName": "fecha_registro",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id_item"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_item_clinico_id_resumen",
+            "unique": false,
+            "columnNames": [
+              "id_resumen"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_item_clinico_id_resumen` ON `${TABLE_NAME}` (`id_resumen`)"
+          },
+          {
+            "name": "index_item_clinico_codigo_cie10",
+            "unique": false,
+            "columnNames": [
+              "codigo_cie10"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_item_clinico_codigo_cie10` ON `${TABLE_NAME}` (`codigo_cie10`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "resumen_clinico",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id_resumen"
+            ],
+            "referencedColumns": [
+              "id_resumen"
+            ]
+          },
+          {
+            "table": "diagnostico_cie10",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "codigo_cie10"
+            ],
+            "referencedColumns": [
+              "codigo"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "referencia",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id_referencia` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `id_paciente` INTEGER NOT NULL, `id_establecimiento_origen` INTEGER NOT NULL, `id_establecimiento_destino` INTEGER NOT NULL, `especialidad_solicitada` TEXT NOT NULL, `fecha` TEXT NOT NULL, `estado` TEXT NOT NULL, FOREIGN KEY(`id_paciente`) REFERENCES `paciente`(`id_paciente`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`id_establecimiento_origen`) REFERENCES `establecimiento`(`id_establecimiento`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`id_establecimiento_destino`) REFERENCES `establecimiento`(`id_establecimiento`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id_referencia",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idPaciente",
+            "columnName": "id_paciente",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idEstablecimientoOrigen",
+            "columnName": "id_establecimiento_origen",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idEstablecimientoDestino",
+            "columnName": "id_establecimiento_destino",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "especialidadSolicitada",
+            "columnName": "especialidad_solicitada",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fecha",
+            "columnName": "fecha",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "estado",
+            "columnName": "estado",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id_referencia"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_referencia_id_paciente",
+            "unique": false,
+            "columnNames": [
+              "id_paciente"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_referencia_id_paciente` ON `${TABLE_NAME}` (`id_paciente`)"
+          },
+          {
+            "name": "index_referencia_id_establecimiento_origen",
+            "unique": false,
+            "columnNames": [
+              "id_establecimiento_origen"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_referencia_id_establecimiento_origen` ON `${TABLE_NAME}` (`id_establecimiento_origen`)"
+          },
+          {
+            "name": "index_referencia_id_establecimiento_destino",
+            "unique": false,
+            "columnNames": [
+              "id_establecimiento_destino"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_referencia_id_establecimiento_destino` ON `${TABLE_NAME}` (`id_establecimiento_destino`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "paciente",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id_paciente"
+            ],
+            "referencedColumns": [
+              "id_paciente"
+            ]
+          },
+          {
+            "table": "establecimiento",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id_establecimiento_origen"
+            ],
+            "referencedColumns": [
+              "id_establecimiento"
+            ]
+          },
+          {
+            "table": "establecimiento",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id_establecimiento_destino"
+            ],
+            "referencedColumns": [
+              "id_establecimiento"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "autorizacion",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id_autorizacion` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `id_paciente` INTEGER NOT NULL, `id_establecimiento_autorizado` INTEGER NOT NULL, `id_usuario_registro` INTEGER NOT NULL, `fecha_inicio` TEXT NOT NULL, `fecha_fin` TEXT NOT NULL, `estado` TEXT NOT NULL, FOREIGN KEY(`id_paciente`) REFERENCES `paciente`(`id_paciente`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`id_establecimiento_autorizado`) REFERENCES `establecimiento`(`id_establecimiento`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`id_usuario_registro`) REFERENCES `usuario`(`id_usuario`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id_autorizacion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idPaciente",
+            "columnName": "id_paciente",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idEstablecimientoAutorizado",
+            "columnName": "id_establecimiento_autorizado",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idUsuarioRegistro",
+            "columnName": "id_usuario_registro",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaInicio",
+            "columnName": "fecha_inicio",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaFin",
+            "columnName": "fecha_fin",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "estado",
+            "columnName": "estado",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id_autorizacion"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_autorizacion_id_paciente",
+            "unique": false,
+            "columnNames": [
+              "id_paciente"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_autorizacion_id_paciente` ON `${TABLE_NAME}` (`id_paciente`)"
+          },
+          {
+            "name": "index_autorizacion_id_establecimiento_autorizado",
+            "unique": false,
+            "columnNames": [
+              "id_establecimiento_autorizado"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_autorizacion_id_establecimiento_autorizado` ON `${TABLE_NAME}` (`id_establecimiento_autorizado`)"
+          },
+          {
+            "name": "index_autorizacion_id_usuario_registro",
+            "unique": false,
+            "columnNames": [
+              "id_usuario_registro"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_autorizacion_id_usuario_registro` ON `${TABLE_NAME}` (`id_usuario_registro`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "paciente",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id_paciente"
+            ],
+            "referencedColumns": [
+              "id_paciente"
+            ]
+          },
+          {
+            "table": "establecimiento",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id_establecimiento_autorizado"
+            ],
+            "referencedColumns": [
+              "id_establecimiento"
+            ]
+          },
+          {
+            "table": "usuario",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "id_usuario_registro"
+            ],
+            "referencedColumns": [
+              "id_usuario"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '710fbaad4e48edb54ef653ba0527c1b6')"
+    ]
+  }
+}

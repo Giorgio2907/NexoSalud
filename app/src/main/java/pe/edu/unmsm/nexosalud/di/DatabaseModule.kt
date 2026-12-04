@@ -8,6 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import pe.edu.unmsm.nexosalud.data.local.AppDatabase
+import pe.edu.unmsm.nexosalud.data.local.AutorizacionDao
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Dao
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
 import pe.edu.unmsm.nexosalud.data.local.PacienteDao
@@ -24,9 +25,8 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "nexosalud.db")
-            // SOLO DESARROLLO: borra y recrea la base si cambia el esquema.
-            // En el Sprint 3 pasamos a migraciones reales.
-            .fallbackToDestructiveMigration(true)
+            // Sin migración destructiva: desde la versión 3 los cambios de esquema
+            // se hacen con migraciones que conservan los datos
             .build()
 
     @Provides
@@ -45,4 +45,7 @@ object DatabaseModule {
     fun provideResumenClinicoDao(db: AppDatabase): ResumenClinicoDao = db.resumenClinicoDao()
     @Provides
     fun provideReferenciaDao(db: AppDatabase): ReferenciaDao = db.referenciaDao()
+
+    @Provides
+    fun provideAutorizacionDao(db: AppDatabase): AutorizacionDao = db.autorizacionDao()
 }

@@ -37,6 +37,10 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets {
+        // Los esquemas exportados (schemas/*.json) se usan en la prueba de migración
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
     testOptions {
         unitTests {
             isReturnDefaultValues = true
@@ -63,6 +67,7 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    androidTestImplementation(libs.androidx.room.testing)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation("androidx.compose.material:material-icons-extended")

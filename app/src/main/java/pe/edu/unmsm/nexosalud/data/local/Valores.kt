@@ -46,3 +46,16 @@ object Especialidades {
         "Pediatría", "Psiquiatría", "Traumatología", "Urología"
     )
 }
+
+object EstadoAutorizacion {
+    const val VIGENTE = "VIGENTE"
+    const val REVOCADA = "REVOCADA"
+    const val VENCIDA = "VENCIDA"
+}
+
+fun nombreEstadoAutorizacion(estado: String): String = when (estado) {
+    EstadoAutorizacion.VIGENTE -> "Vigente"
+    EstadoAutorizacion.REVOCADA -> "Revocada"
+    EstadoAutorizacion.VENCIDA -> "Vencida"
+    else -> estado
+}
