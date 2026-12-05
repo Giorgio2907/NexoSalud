@@ -23,6 +23,8 @@ import pe.edu.unmsm.nexosalud.servidor.seguridad.ListaNegraTokens
 import pe.edu.unmsm.nexosalud.servidor.seguridad.SembradorUsuarios
 import pe.edu.unmsm.nexosalud.servidor.seguridad.ServicioToken
 import java.io.File
+import pe.edu.unmsm.nexosalud.servidor.modelo.ReglasAutorizacion
+import java.time.format.DateTimeFormatter
 
 object Pruebas {
     const val CLAVE = "ClaveDePrueba1!"
@@ -72,3 +74,24 @@ suspend fun ApplicationTestBuilder.iniciarSesion(usuario: String, clave: String 
 suspend fun ApplicationTestBuilder.tokenDe(usuario: String): String =
     Json.parseToJsonElement(iniciarSesion(usuario).bodyAsText())
         .jsonObject["token"]!!.jsonPrimitive.content
+
+// Una solicitud completa y válida; cada prueba cambia solo lo que quiere probar
+fun solicitudJson(
+    id: Int = 1,
+    codigo: String = "PAC-0001",
+    especialidad: String = "Cardiología",
+    diasFin: Long = 30,
+    origen: String = "CMI El Progreso",
+    idReferenciaTexto: String? = null
+): String {
+    val formato = DateTimeFormatter.ISO_LOCAL_DATE_TIME
+    val inicio = ReglasAutorizacion.ahora().minusDays(1).format(formato)
+    val fin = ReglasAutorizacion.ahora().plusDays(diasFin).format(formato)
+    return """
+        {"idReferenciaOrigen":${idReferenciaTexto ?: id},"origen":"$origen","codigoPaciente":"$codigo",
+         "especialidad":"$especialidad","fecha":"2026-11-27T10:00:00",
+         "autorizacion":{"idAutorizacionOrigen":1,"fechaInicio":"$inicio","fechaFin":"$fin",
+           "estado":"VIGENTE"},
+         "paquete":${paqueteValido(codigo)}}
+    """.trimIndent()
+}

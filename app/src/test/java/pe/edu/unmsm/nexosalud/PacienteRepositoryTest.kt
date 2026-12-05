@@ -120,4 +120,13 @@ class PacienteRepositoryTest {
 
         assertTrue(resultado.isEmpty())
     }
+
+    @Test
+    fun rechazaIntentosDeInyeccionSqlEnElCodigoYNoGuardaNada() = runBlocking {
+        val intentos = listOf("1 OR 1=1", "'; DROP TABLE paciente; --", "PAC-1' OR '1'='1")
+
+        intentos.forEach { assertNotNull(errorDe { repository.registrar(it) }) }
+
+        assertTrue(repository.listar().first().isEmpty())
+    }
 }

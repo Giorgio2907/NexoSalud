@@ -38,16 +38,20 @@ Son solo para desarrollo.
 
 ## Pruebas
 
-1. Primero las de la app (generan `contrato/paquete-ejemplo.json`):
-   en Android Studio, clic derecho en `test` y en `androidTest` > Run.
-   Las instrumentadas desinstalan la app al terminar: se pierden los datos del emulador.
-2. Después las del servidor: `cd servidor` y `.\gradlew.bat test`.
+| Proyecto | Cantidad |
+|---|---|
+| App, locales | 162 |
+| App, instrumentadas | 23 |
+| Servidor | 83 |
+| **Total** | **268** |
 
-Si cambia `PaqueteFhir`, correr ambas y hacer commit del JSON actualizado.
+Orden de ejecución: primero las locales de la app (generan `contrato/*.json`), luego
+las del servidor (`cd servidor` y `.\gradlew.bat test`). Las instrumentadas necesitan el emulador.
 
-En desarrollo, si se borran los datos de la app, los ids de las referencias vuelven a 1
-y el servidor responde 409 (idempotencia). Borrar `servidor/data/nexo_servidor.db`
-y reiniciar el servidor.
+## Evidencias de seguridad
+
+Ver `docs/MATRIZ_OWASP.md`. Con el servidor encendido, `scripts/evidencias-seguridad.ps1`
+ejecuta las pruebas de acceso. Las capturas van en `evidencias/`.
 
 ## Seguridad del servidor
 

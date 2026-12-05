@@ -460,4 +460,16 @@ class AppDatabaseTest {
 
         assertEquals(listOf(futura), pendientes.map { it.id })
     }
+
+    @Test
+    fun unTextoConSqlComoCodigoNoDevuelveFilasPorqueLosParametrosVanEnlazados() = runBlocking {
+        val dao = db.pacienteDao()
+        dao.insertar(PacienteEntity(codigoAnonimo = "PAC-0001", fechaRegistro = "2026-11-27T08:00:00"))
+
+        val intento = dao.buscarPorCodigo("' OR '1'='1")
+
+        assertNull(intento)
+        // La tabla sigue intacta
+        assertEquals(1, dao.listar().first().size)
+    }
 }
