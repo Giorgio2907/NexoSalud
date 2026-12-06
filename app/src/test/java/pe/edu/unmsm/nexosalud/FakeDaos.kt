@@ -128,6 +128,9 @@ class FakeReferenciaDao : ReferenciaDao {
     override suspend fun buscarPorId(id: Int): ReferenciaEntity? =
         datos.value.firstOrNull { it.id == id }
 
+    override suspend fun listarDeOrigen(idOrigen: Int): List<ReferenciaEntity> =
+        datos.value.filter { it.idEstablecimientoOrigen == idOrigen }
+
     override suspend fun cambiarEstado(id: Int, actual: String, nuevo: String): Int {
         var cambiados = 0
         datos.value = datos.value.map {
