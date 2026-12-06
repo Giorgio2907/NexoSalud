@@ -1,5 +1,6 @@
 package pe.edu.unmsm.nexosalud
 
+import pe.edu.unmsm.nexosalud.data.remote.AuditoriaDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -211,6 +212,21 @@ class FakeServidorApi : ServidorApi {
     ): Resultado<ReferenciaDetalleResponse> {
         obtenidas += direccion to id
         return respuestaObtener
+    }
+
+    var respuestaAuditoria: Resultado<List<AuditoriaDto>> = Resultado.Exito(emptyList())
+    val consultasAuditoria = mutableListOf<List<String?>>()
+
+    override suspend fun listarAuditoria(
+        direccion: String,
+        desde: String?,
+        hasta: String?,
+        usuario: String?,
+        paciente: String?,
+        resultado: String?
+    ): Resultado<List<AuditoriaDto>> {
+        consultasAuditoria += listOf(direccion, desde, hasta, usuario, paciente, resultado)
+        return respuestaAuditoria
     }
 }
 

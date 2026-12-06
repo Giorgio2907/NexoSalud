@@ -1,5 +1,7 @@
 package pe.edu.unmsm.nexosalud
 
+import pe.edu.unmsm.nexosalud.data.local.AccionAuditoria
+import pe.edu.unmsm.nexosalud.data.local.ResultadoAuditoria
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -12,6 +14,7 @@ import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
 import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
 import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
+import pe.edu.unmsm.nexosalud.data.repository.AuditoriaRepository
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
 import pe.edu.unmsm.nexosalud.data.repository.AutorizacionRepository
 import pe.edu.unmsm.nexosalud.data.remote.Resultado
@@ -29,6 +32,7 @@ class AutorizacionRepositoryTest {
     private val idHospital = 2
     private val idOtroHospital = 3
     private val ahora = LocalDateTime.of(2026, 11, 27, 10, 0, 0)
+    private val auditoriaDao = FakeRegistroAuditoriaDao()
 
     @Before
     fun preparar() {
@@ -55,7 +59,7 @@ class AutorizacionRepositoryTest {
             val usuarios = FakeUsuarioDao()
             usuarios.insertar(UsuarioEntity(1, idCmi, "admin.cmi", HashClave.crear("Clave123!")))
             usuarios.insertar(UsuarioEntity(2, idHospital, "admin.hospital", HashClave.crear("Clave123!")))
-            auth = AuthRepository(usuarios, establecimientos)
+            auth = AuthRepository(usuarios, establecimientos, AuditoriaRepository(FakeRegistroAuditoriaDao()))
 
             val pacientes = FakePacienteDao()
             idPaciente = pacientes.insertar(
@@ -64,7 +68,8 @@ class AutorizacionRepositoryTest {
 
             api = FakeServidorApi()
             repository = AutorizacionRepository(
-                FakeAutorizacionDao(), pacientes, establecimientos, auth, api
+                FakeAutorizacionDao(), pacientes, establecimientos, auth, api,
+                AuditoriaRepository(auditoriaDao)
             )
         }
     }
@@ -398,5 +403,39 @@ class AutorizacionRepositoryTest {
 
         assertEquals(0, avisadas)
         assertTrue(api.revocadas.isEmpty())
+    }
+
+    @Test
+    fun registrarYRevocarQuedanEnLaAuditoriaConSuFecha() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 30, true, ahora).toInt()
+
+        repository.revocar(id, ahora.plusDays(1))
+
+        val registro = auditoriaDao.registros.single {
+            it.accion == AccionAuditoria.REGISTRO_AUTORIZACION
+        }
+        assertEquals(idPaciente, registro.idPaciente)
+        val revocacion = auditoriaDao.registros.single {
+            it.accion == AccionAuditoria.REVOCACION_AUTORIZACION
+        }
+        assertEquals(ResultadoAuditoria.PERMITIDO, revocacion.resultado)
+        // La fecha de la revocación, que el ERD no guarda en la autorización
+        assertEquals("2026-11-28T10:00:00", revocacion.fechaHora)
+        assertEquals("Autorización $id", revocacion.detalle)
+    }
+
+    @Test
+    fun unaRevocacionRechazadaNoQuedaComoPermitida() = runBlocking {
+        entrarComoCmi()
+        val id = repository.registrar(idPaciente, idHospital, 30, true, ahora).toInt()
+        repository.revocar(id, ahora.plusDays(1))
+
+        errorDe { repository.revocar(id, ahora.plusDays(2)) }
+
+        assertEquals(
+            1,
+            auditoriaDao.registros.count { it.accion == AccionAuditoria.REVOCACION_AUTORIZACION }
+        )
     }
 }

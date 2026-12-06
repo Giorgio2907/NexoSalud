@@ -23,6 +23,7 @@ import pe.edu.unmsm.nexosalud.model.ResumenViewModel
 import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
 import pe.edu.unmsm.nexosalud.model.RecibidasViewModel
 import pe.edu.unmsm.nexosalud.model.AutorizacionViewModel
+import pe.edu.unmsm.nexosalud.model.AuditoriaViewModel
 import pe.edu.unmsm.nexosalud.data.repository.EstadoSesionServidor
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private val referenciaViewModel: ReferenciaViewModel by viewModels()
     private val recibidasViewModel: RecibidasViewModel by viewModels()
     private val autorizacionViewModel: AutorizacionViewModel by viewModels()
+    private val auditoriaViewModel: AuditoriaViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +71,7 @@ class MainActivity : ComponentActivity() {
                         referenciaViewModel = referenciaViewModel,
                         autorizacionViewModel = autorizacionViewModel,
                         recibidasViewModel = recibidasViewModel,
+                        auditoriaViewModel = auditoriaViewModel,
                         estadoServidor = estadoServidor,
                         onCerrarSesion = {
                             pacienteViewModel.mensajeMostrado()
@@ -76,6 +79,7 @@ class MainActivity : ComponentActivity() {
                             referenciaViewModel.reiniciar()
                             autorizacionViewModel.reiniciar()
                             recibidasViewModel.limpiar()
+                            auditoriaViewModel.limpiar()
                             authViewModel.cerrarSesion()
                         }
                     )

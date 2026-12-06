@@ -308,4 +308,24 @@ class KtorServidorApiTest {
         assertEquals("/api/auth/logout", recibida!!.url.encodedPath)
         assertEquals("Bearer token-anterior", recibida!!.headers[HttpHeaders.Authorization])
     }
+
+    @Test
+    fun listarAuditoriaEnviaSoloLosFiltrosConValor() = runBlocking {
+        var url = ""
+        val api = api(
+            HttpStatusCode.OK,
+            """[{"id":1,"usuario":"admin.hospital","fechaHora":"2026-12-05T10:00:00",
+               "accion":"CONSULTA_RESUMEN","resultado":"PERMITIDO"}]"""
+        ) { url = it.url.toString() }
+
+        val resultado = api.listarAuditoria(
+            "http://10.0.2.2:8080", null, null, null, "PAC-0001", "DENEGADO"
+        )
+
+        assertTrue(resultado is Resultado.Exito)
+        assertEquals(
+            "http://10.0.2.2:8080/api/auditoria?paciente=PAC-0001&resultado=DENEGADO",
+            url
+        )
+    }
 }

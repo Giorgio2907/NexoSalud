@@ -4,6 +4,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.principal
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
+import pe.edu.unmsm.nexosalud.servidor.modelo.AccionAuditoria
+import pe.edu.unmsm.nexosalud.servidor.modelo.ResultadoAuditoria
+import pe.edu.unmsm.nexosalud.servidor.repositorio.AuditoriaRepositorio
 import io.ktor.server.response.respond
 import pe.edu.unmsm.nexosalud.servidor.modelo.ErrorResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.Identidad
@@ -32,6 +37,12 @@ suspend fun ApplicationCall.exigirIdentidad(): Identidad? {
 suspend fun ApplicationCall.exigirRol(rol: String): Identidad? {
     val yo = exigirIdentidad() ?: return null
     if (yo.rol != rol) {
+        // RF11: un intento fuera de su perfil también queda registrado
+        AuditoriaRepositorio().registrar(
+            yo.usuario, yo.rol, yo.establecimiento, null,
+            AccionAuditoria.ACCESO_NO_PERMITIDO, ResultadoAuditoria.DENEGADO,
+            "${request.httpMethod.value} ${request.path()}"
+        )
         respond(
             HttpStatusCode.Forbidden,
             ErrorResponse("Su perfil no tiene permiso para esta operación")

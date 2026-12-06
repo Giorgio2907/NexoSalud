@@ -13,7 +13,9 @@ import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaRequest
 import pe.edu.unmsm.nexosalud.data.remote.Resultado
 import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
+import pe.edu.unmsm.nexosalud.data.local.AccionAuditoria
 import pe.edu.unmsm.nexosalud.data.local.AutorizacionDao
+import pe.edu.unmsm.nexosalud.data.local.ResultadoAuditoria
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Dao
 import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
 import pe.edu.unmsm.nexosalud.data.local.Especialidades
@@ -43,7 +45,8 @@ class ReferenciaRepository @Inject constructor(
     private val establecimientoDao: EstablecimientoDao,
     private val auth: AuthRepository,
     private val api: ServidorApi,
-    private val autorizacionDao: AutorizacionDao
+    private val autorizacionDao: AutorizacionDao,
+    private val auditoria: AuditoriaRepository
 ) {
     val destinos: Flow<List<EstablecimientoEntity>> =
         establecimientoDao.listar().map { lista ->
@@ -111,7 +114,7 @@ class ReferenciaRepository @Inject constructor(
             ) == 0
         ) { "Ya hay una referencia activa de este paciente a esa especialidad" }
 
-        return referenciaDao.insertar(
+        val id = referenciaDao.insertar(
             ReferenciaEntity(
                 idPaciente = idPaciente,
                 idEstablecimientoOrigen = sesion.idEstablecimiento,
@@ -122,6 +125,15 @@ class ReferenciaRepository @Inject constructor(
                 estado = EstadoReferencia.REGISTRADA
             )
         )
+        // RF11: queda registrado que se mantuvo la referencia pese a la alerta (RF04)
+        if (alerta != null) {
+            auditoria.registrar(
+                sesion.idUsuario, idPaciente, AccionAuditoria.DECISION_PERTINENCIA,
+                ResultadoAuditoria.PERMITIDO,
+                "Se mantuvo la referencia con el diagnóstico ${principal?.codigoCie10}"
+            )
+        }
+        return id
     }
 
     // Arma el paquete FHIR que se enviará con la referencia (RF06)
@@ -170,8 +182,13 @@ class ReferenciaRepository @Inject constructor(
             EstadoAutorizacion.VIGENTE,
             ReglasAutorizacion.aIso(ahora)
         )
-        require(autorizacion != null && ReglasAutorizacion.estaVigente(autorizacion, ahora)) {
-            SIN_AUTORIZACION
+        if (autorizacion == null || !ReglasAutorizacion.estaVigente(autorizacion, ahora)) {
+            // RF11: el envío denegado deja rastro
+            auditoria.registrar(
+                sesion.idUsuario, referencia.idPaciente, AccionAuditoria.ENVIO_REFERENCIA,
+                ResultadoAuditoria.DENEGADO, "Sin autorización vigente para ${destino.nombre}", ahora
+            )
+            throw IllegalArgumentException(SIN_AUTORIZACION)
         }
 
         require(destino.urlApi.isNotBlank()) {
@@ -197,6 +214,19 @@ class ReferenciaRepository @Inject constructor(
         )
 
         val resultado = api.enviarReferencia(destino.urlApi, request)
+        // RF11: un fallo de conexión no es una decisión de acceso, por eso no se registra
+        when (resultado) {
+            is Resultado.Exito -> auditoria.registrar(
+                sesion.idUsuario, referencia.idPaciente, AccionAuditoria.ENVIO_REFERENCIA,
+                ResultadoAuditoria.PERMITIDO, "Referencia ${referencia.id} a ${destino.nombre}", ahora
+            )
+            is Resultado.Error -> if (resultado.denegado) {
+                auditoria.registrar(
+                    sesion.idUsuario, referencia.idPaciente, AccionAuditoria.ENVIO_REFERENCIA,
+                    ResultadoAuditoria.DENEGADO, resultado.mensaje, ahora
+                )
+            }
+        }
         if (resultado is Resultado.Exito) {
             referenciaDao.cambiarEstado(
                 referencia.id, EstadoReferencia.REGISTRADA, EstadoReferencia.ENVIADA

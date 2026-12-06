@@ -77,3 +77,17 @@ data class LoginResponse(
     val rol: String = "",
     val establecimiento: String = ""
 )
+
+// RF12: una fila de la auditoría del servidor
+@Serializable
+data class AuditoriaDto(
+    val id: Int,
+    val usuario: String,
+    val rol: String? = null,
+    val establecimiento: String? = null,
+    val codigoPaciente: String? = null,
+    val fechaHora: String,
+    val accion: String,
+    val resultado: String,
+    val detalle: String? = null
+)

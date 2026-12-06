@@ -19,6 +19,9 @@ import pe.edu.unmsm.nexosalud.servidor.modelo.RevocacionRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.RevocacionResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.Roles
 import pe.edu.unmsm.nexosalud.servidor.repositorio.ReferenciaRepositorio
+import pe.edu.unmsm.nexosalud.servidor.repositorio.AuditoriaRepositorio
+import pe.edu.unmsm.nexosalud.servidor.modelo.AccionAuditoria
+import pe.edu.unmsm.nexosalud.servidor.modelo.ResultadoAuditoria
 import pe.edu.unmsm.nexosalud.servidor.repositorio.UsuarioRepositorio
 import pe.edu.unmsm.nexosalud.servidor.servicio.AutenticacionServicio
 import pe.edu.unmsm.nexosalud.servidor.servicio.ReferenciaServicio
@@ -29,6 +32,7 @@ fun Application.configureRouting() {
         UsuarioRepositorio(), attributes[ServicioTokenKey], attributes[LimitadorKey]
     )
     val listaNegra = attributes[ListaNegraKey]
+    val auditoria = AuditoriaRepositorio()
 
     routing {
         // ----- Públicas -----
@@ -43,15 +47,34 @@ fun Application.configureRouting() {
         post("/api/auth/login") {
             val request = call.recibirOError<LoginRequest>() ?: return@post
             when (val resultado = autenticacion.iniciarSesion(request.usuario, request.clave)) {
-                is ResultadoLogin.Exito -> call.respond(HttpStatusCode.OK, resultado.respuesta)
+                is ResultadoLogin.Exito -> {
+                    val r = resultado.respuesta
+                    auditoria.registrar(
+                        r.usuario, r.rol, r.establecimiento, null,
+                        AccionAuditoria.INICIO_SESION, ResultadoAuditoria.PERMITIDO
+                    )
+                    call.respond(HttpStatusCode.OK, r)
+                }
 
                 // El mismo mensaje para usuario inexistente y clave incorrecta
-                ResultadoLogin.Invalido -> call.respond(
-                    HttpStatusCode.Unauthorized,
-                    ErrorResponse("Usuario o clave incorrectos")
-                )
+                ResultadoLogin.Invalido -> {
+                    auditoria.registrar(
+                        request.usuario, null, null, null,
+                        AccionAuditoria.INICIO_SESION, ResultadoAuditoria.DENEGADO,
+                        "Usuario o clave incorrectos"
+                    )
+                    call.respond(
+                        HttpStatusCode.Unauthorized,
+                        ErrorResponse("Usuario o clave incorrectos")
+                    )
+                }
 
                 is ResultadoLogin.Bloqueado -> {
+                    auditoria.registrar(
+                        request.usuario, null, null, null,
+                        AccionAuditoria.INICIO_SESION, ResultadoAuditoria.DENEGADO,
+                        "Bloqueado por intentos fallidos"
+                    )
                     call.response.header(HttpHeaders.RetryAfter, resultado.segundos.toString())
                     call.respond(
                         HttpStatusCode.TooManyRequests,
@@ -83,12 +106,30 @@ fun Application.configureRouting() {
                         HttpStatusCode.Forbidden,
                         ErrorResponse("El establecimiento de origen no coincide con su cuenta")
                     )
+                    auditoria.registrar(
+                        yo.usuario, yo.rol, yo.establecimiento, request.codigoPaciente,
+                        AccionAuditoria.ENVIO_REFERENCIA, ResultadoAuditoria.DENEGADO,
+                        "Origen declarado distinto al de la cuenta"
+                    )
                     return@post
                 }
 
                 try {
                     val servicio = ReferenciaServicio(ReferenciaRepositorio())
-                    when (val resultado = servicio.recibir(request)) {
+                    val resultado = servicio.recibir(request)
+                    val (estadoAuditoria, detalleAuditoria) = when (resultado) {
+                        Recepcion.SinAutorizacion ->
+                            ResultadoAuditoria.DENEGADO to "Autorización no vigente"
+                        Recepcion.Conflicto ->
+                            ResultadoAuditoria.DENEGADO to "Identificador repetido con datos distintos"
+                        else ->
+                            ResultadoAuditoria.PERMITIDO to "Referencia ${request.idReferenciaOrigen}"
+                    }
+                    auditoria.registrar(
+                        yo.usuario, yo.rol, yo.establecimiento, request.codigoPaciente,
+                        AccionAuditoria.ENVIO_REFERENCIA, estadoAuditoria, detalleAuditoria
+                    )
+                    when (resultado) {
                         is Recepcion.Nueva -> call.respond(
                             HttpStatusCode.Created,
                             ConfirmacionResponse(
@@ -132,13 +173,30 @@ fun Application.configureRouting() {
             }
 
             get("/api/referencias/{id}") {
-                call.exigirRol(Roles.HOSPITAL) ?: return@get
+                val yo = call.exigirRol(Roles.HOSPITAL) ?: return@get
                 val id = call.parameters["id"]?.toIntOrNull()
                 if (id == null) {
                     call.respond(HttpStatusCode.BadRequest, ErrorResponse("Identificador inválido"))
                     return@get
                 }
-                when (val consulta = ReferenciaServicio(ReferenciaRepositorio()).abrir(id)) {
+                val consulta = ReferenciaServicio(ReferenciaRepositorio()).abrir(id)
+                // RF11: cada lectura del resumen queda registrada, permitida o denegada
+                when (consulta) {
+                    is Consulta.Permitida -> auditoria.registrar(
+                        yo.usuario, yo.rol, yo.establecimiento,
+                        consulta.detalle.referencia.codigoPaciente,
+                        AccionAuditoria.CONSULTA_RESUMEN, ResultadoAuditoria.PERMITIDO,
+                        "Referencia $id"
+                    )
+                    Consulta.Denegada -> auditoria.registrar(
+                        yo.usuario, yo.rol, yo.establecimiento,
+                        ReferenciaRepositorio().codigoPacienteDe(id),
+                        AccionAuditoria.CONSULTA_RESUMEN, ResultadoAuditoria.DENEGADO,
+                        "Autorización no vigente"
+                    )
+                    Consulta.NoExiste -> Unit
+                }
+                when (consulta) {
                     is Consulta.Permitida -> call.respond(consulta.detalle)
                     Consulta.NoExiste -> call.respond(
                         HttpStatusCode.NotFound,
@@ -152,6 +210,22 @@ fun Application.configureRouting() {
                 }
             }
 
+            // RF12: el hospital consulta y filtra la auditoría del servidor
+            get("/api/auditoria") {
+                call.exigirRol(Roles.HOSPITAL) ?: return@get
+                val parametros = call.request.queryParameters
+                fun texto(nombre: String) = parametros[nombre]?.trim()?.takeIf { it.isNotEmpty() }
+                call.respond(
+                    auditoria.listar(
+                        desde = texto("desde"),
+                        hasta = texto("hasta"),
+                        usuario = texto("usuario")?.lowercase(),
+                        codigoPaciente = texto("paciente")?.uppercase(),
+                        resultado = texto("resultado")?.uppercase()
+                    )
+                )
+            }
+
             // Solo el CMI revoca, y solo las suyas
             post("/api/autorizaciones/revocar") {
                 val yo = call.exigirRol(Roles.CMI) ?: return@post
@@ -162,11 +236,21 @@ fun Application.configureRouting() {
                         HttpStatusCode.Forbidden,
                         ErrorResponse("No puede revocar autorizaciones de otro establecimiento")
                     )
+                    auditoria.registrar(
+                        yo.usuario, yo.rol, yo.establecimiento, null,
+                        AccionAuditoria.REVOCACION_AUTORIZACION, ResultadoAuditoria.DENEGADO,
+                        "Origen declarado distinto al de la cuenta"
+                    )
                     return@post
                 }
 
                 try {
                     val afectadas = ReferenciaServicio(ReferenciaRepositorio()).revocar(request)
+                    auditoria.registrar(
+                        yo.usuario, yo.rol, yo.establecimiento, null,
+                        AccionAuditoria.REVOCACION_AUTORIZACION, ResultadoAuditoria.PERMITIDO,
+                        "Autorización ${request.idAutorizacionOrigen}; referencias afectadas: $afectadas"
+                    )
                     call.respond(
                         HttpStatusCode.OK,
                         RevocacionResponse(afectadas, "Autorización revocada en el hospital")

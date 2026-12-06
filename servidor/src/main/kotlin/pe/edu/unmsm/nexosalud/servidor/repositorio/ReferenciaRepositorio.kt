@@ -159,4 +159,13 @@ class ReferenciaRepositorio {
         const val ESTADO_RECIBIDA = "RECIBIDA"
         val candado = Mutex()
     }
+
+    // Para la auditoría: a qué paciente se refería un acceso denegado
+    suspend fun codigoPacienteDe(id: Int): String? =
+        newSuspendedTransaction(Dispatchers.IO) {
+            ReferenciaRecibidaTabla.selectAll()
+                .where { ReferenciaRecibidaTabla.id eq id }
+                .singleOrNull()
+                ?.get(ReferenciaRecibidaTabla.codigoPaciente)
+        }
 }

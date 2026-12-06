@@ -11,6 +11,7 @@ import pe.edu.unmsm.nexosalud.data.auth.HashClave
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoEntity
 import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
+import pe.edu.unmsm.nexosalud.data.repository.AuditoriaRepository
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
 
 class AuthRepositoryTest {
@@ -43,7 +44,7 @@ class AuthRepositoryTest {
                     claveHash = HashClave.crear("Clave123!")
                 )
             )
-            repository = AuthRepository(usuarios, establecimientos)
+            repository = AuthRepository(usuarios, establecimientos, AuditoriaRepository(FakeRegistroAuditoriaDao()))
         }
     }
 

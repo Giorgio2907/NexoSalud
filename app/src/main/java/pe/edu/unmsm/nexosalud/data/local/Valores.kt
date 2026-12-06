@@ -69,6 +69,8 @@ object AccionAuditoria {
     const val REGISTRO_AUTORIZACION = "REGISTRO_AUTORIZACION"
     const val REVOCACION_AUTORIZACION = "REVOCACION_AUTORIZACION"
     const val CONFIRMACION_CONTRARREFERENCIA = "CONFIRMACION_CONTRARREFERENCIA"
+    // Solo los registra el servidor
+    const val ACCESO_NO_PERMITIDO = "ACCESO_NO_PERMITIDO"
 }
 
 object ResultadoAuditoria {
@@ -84,5 +86,6 @@ fun nombreAccionAuditoria(accion: String): String = when (accion) {
     AccionAuditoria.REGISTRO_AUTORIZACION -> "Registro de autorización"
     AccionAuditoria.REVOCACION_AUTORIZACION -> "Revocación de autorización"
     AccionAuditoria.CONFIRMACION_CONTRARREFERENCIA -> "Confirmación de contrarreferencia"
+    AccionAuditoria.ACCESO_NO_PERMITIDO -> "Acceso fuera de su perfil"
     else -> accion
 }

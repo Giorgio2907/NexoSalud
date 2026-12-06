@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -35,6 +36,15 @@ interface ServidorApi {
         direccion: String,
         request: RevocacionRequest
     ): Resultado<RevocacionResponse>
+
+    suspend fun listarAuditoria(
+        direccion: String,
+        desde: String?,
+        hasta: String?,
+        usuario: String?,
+        paciente: String?,
+        resultado: String?
+    ): Resultado<List<AuditoriaDto>>
 }
 
 class KtorServidorApi(
@@ -105,6 +115,27 @@ class KtorServidorApi(
             setBody(request)
         }
         if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<RevocacionResponse>())
+        else errorDe(respuesta)
+    }
+
+    // Los filtros nulos no se envían
+    override suspend fun listarAuditoria(
+        direccion: String,
+        desde: String?,
+        hasta: String?,
+        usuario: String?,
+        paciente: String?,
+        resultado: String?
+    ): Resultado<List<AuditoriaDto>> = conSesion { token ->
+        val respuesta = client.get("${base(direccion)}/api/auditoria") {
+            bearerAuth(token)
+            parameter("desde", desde)
+            parameter("hasta", hasta)
+            parameter("usuario", usuario)
+            parameter("paciente", paciente)
+            parameter("resultado", resultado)
+        }
+        if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<List<AuditoriaDto>>())
         else errorDe(respuesta)
     }
 

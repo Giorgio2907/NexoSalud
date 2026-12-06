@@ -1,5 +1,7 @@
 package pe.edu.unmsm.nexosalud
 
+import pe.edu.unmsm.nexosalud.data.local.AccionAuditoria
+import pe.edu.unmsm.nexosalud.data.local.ResultadoAuditoria
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,6 +20,7 @@ import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
 import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionResponse
 import pe.edu.unmsm.nexosalud.data.remote.Resultado
+import pe.edu.unmsm.nexosalud.data.repository.AuditoriaRepository
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
 import pe.edu.unmsm.nexosalud.data.repository.ReferenciaRepository
 import pe.edu.unmsm.nexosalud.data.repository.ReglasAutorizacion
@@ -37,6 +40,7 @@ class ReferenciaRepositoryTest {
     private lateinit var autorizaciones: FakeAutorizacionDao
     private val idOtroHospital = 3
     private val ahora = LocalDateTime.of(2026, 11, 27, 10, 0, 0)
+    private val auditoriaDao = FakeRegistroAuditoriaDao()
 
     @Before
     fun preparar() {
@@ -63,7 +67,7 @@ class ReferenciaRepositoryTest {
             val usuarios = FakeUsuarioDao()
             usuarios.insertar(UsuarioEntity(1, idCmi, "admin.cmi", HashClave.crear("Clave123!")))
             usuarios.insertar(UsuarioEntity(2, idHospital, "admin.hospital", HashClave.crear("Clave123!")))
-            auth = AuthRepository(usuarios, establecimientos)
+            auth = AuthRepository(usuarios, establecimientos, AuditoriaRepository(FakeRegistroAuditoriaDao()))
 
             val pacientes = FakePacienteDao()
             idPaciente = pacientes.insertar(
@@ -82,7 +86,7 @@ class ReferenciaRepositoryTest {
             autorizaciones = FakeAutorizacionDao()
             repository = ReferenciaRepository(
                 FakeReferenciaDao(), resumenDao, catalogo, pacientes, establecimientos,
-                auth, api, autorizaciones
+                auth, api, autorizaciones, AuditoriaRepository(auditoriaDao)
             )
         }
     }
@@ -415,5 +419,65 @@ class ReferenciaRepositoryTest {
         assertEquals("2026-11-27T10:00:00", autorizacion.fechaInicio)
         assertEquals("2027-02-25T10:00:00", autorizacion.fechaFin)
         assertEquals(EstadoAutorizacion.VIGENTE, autorizacion.estado)
+    }
+
+    private fun auditados(accion: String) = auditoriaDao.registros.filter { it.accion == accion }
+
+    @Test
+    fun unEnvioSinAutorizacionQuedaRegistradoComoDenegado() = runBlocking {
+        val id = referenciaSinAutorizacion()
+
+        errorDe { repository.enviar(id, ahora) }
+
+        val registro = auditados(AccionAuditoria.ENVIO_REFERENCIA).single()
+        assertEquals(ResultadoAuditoria.DENEGADO, registro.resultado)
+        assertEquals(idPaciente, registro.idPaciente)
+        assertEquals(1, registro.idUsuario)
+        assertEquals("2026-11-27T10:00:00", registro.fechaHora)
+    }
+
+    @Test
+    fun unEnvioConfirmadoQuedaRegistradoComoPermitido() = runBlocking {
+        val id = referenciaRegistrada()
+
+        repository.enviar(id, ahora)
+
+        val registro = auditados(AccionAuditoria.ENVIO_REFERENCIA).single()
+        assertEquals(ResultadoAuditoria.PERMITIDO, registro.resultado)
+    }
+
+    @Test
+    fun unRechazoDelServidorQuedaRegistradoPeroUnFalloDeConexionNo() = runBlocking {
+        val id = referenciaRegistrada()
+        api.respuesta = Resultado.Error("No se pudo conectar con el servidor")
+        repository.enviar(id, ahora)
+        assertTrue(auditados(AccionAuditoria.ENVIO_REFERENCIA).isEmpty())
+
+        api.respuesta = Resultado.Error("La autorización del paciente no está vigente", denegado = true)
+        repository.enviar(id, ahora)
+
+        val registro = auditados(AccionAuditoria.ENVIO_REFERENCIA).single()
+        assertEquals(ResultadoAuditoria.DENEGADO, registro.resultado)
+        assertEquals("La autorización del paciente no está vigente", registro.detalle)
+    }
+
+    @Test
+    fun mantenerLaReferenciaPeseALaAlertaQuedaRegistrado() = runBlocking {
+        conResumen("J00")
+
+        repository.registrar(idPaciente, idHospital, "Medicina interna", true)
+
+        val registro = auditados(AccionAuditoria.DECISION_PERTINENCIA).single()
+        assertEquals(idPaciente, registro.idPaciente)
+        assertTrue(registro.detalle!!.contains("J00"))
+    }
+
+    @Test
+    fun sinAlertaNoSeRegistraDecisionDePertinencia() = runBlocking {
+        conResumen("I10")
+
+        repository.registrar(idPaciente, idHospital, "Cardiología", false)
+
+        assertTrue(auditados(AccionAuditoria.DECISION_PERTINENCIA).isEmpty())
     }
 }

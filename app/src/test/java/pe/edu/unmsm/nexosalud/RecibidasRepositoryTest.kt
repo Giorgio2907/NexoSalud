@@ -19,6 +19,7 @@ import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaDetalleResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaResponse
 import pe.edu.unmsm.nexosalud.data.remote.Resultado
+import pe.edu.unmsm.nexosalud.data.repository.AuditoriaRepository
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
 import pe.edu.unmsm.nexosalud.data.repository.RecibidasRepository
 
@@ -47,7 +48,7 @@ class RecibidasRepositoryTest {
             val usuarios = FakeUsuarioDao()
             usuarios.insertar(UsuarioEntity(1, 1, "admin.cmi", HashClave.crear("Clave123!")))
             usuarios.insertar(UsuarioEntity(2, idHospital, "admin.hospital", HashClave.crear("Clave123!")))
-            auth = AuthRepository(usuarios, establecimientos)
+            auth = AuthRepository(usuarios, establecimientos, AuditoriaRepository(FakeRegistroAuditoriaDao()))
             api = FakeServidorApi()
             repository = RecibidasRepository(api, establecimientos, auth)
         }

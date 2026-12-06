@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import pe.edu.unmsm.nexosalud.data.local.AccionAuditoria
 import pe.edu.unmsm.nexosalud.data.local.AutorizacionDao
+import pe.edu.unmsm.nexosalud.data.local.ResultadoAuditoria
 import pe.edu.unmsm.nexosalud.data.local.AutorizacionEntity
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoEntity
@@ -39,7 +41,8 @@ class AutorizacionRepository @Inject constructor(
     private val pacienteDao: PacienteDao,
     private val establecimientoDao: EstablecimientoDao,
     private val auth: AuthRepository,
-    private val api: ServidorApi
+    private val api: ServidorApi,
+    private val auditoria: AuditoriaRepository
 ) {
     val hospitales: Flow<List<EstablecimientoEntity>> =
         establecimientoDao.listar().map { lista ->
@@ -103,6 +106,12 @@ class AutorizacionRepository @Inject constructor(
                 autorizacion.id, EstadoAutorizacion.VIGENTE, EstadoAutorizacion.REVOCADA
             ) == 1
         ) { "No se pudo revocar la autorización" }
+
+        // RF11: el registro guarda cuándo se revocó (el ERD no tiene fecha_revocacion)
+        auditoria.registrar(
+            sesion.idUsuario, autorizacion.idPaciente, AccionAuditoria.REVOCACION_AUTORIZACION,
+            ResultadoAuditoria.PERMITIDO, "Autorización ${autorizacion.id}", ahora
+        )
 
         // El acceso del hospital se corta cuando él lo sabe: se le avisa de inmediato
         return when (val aviso = avisarAlHospital(autorizacion, sesion.nombreEstablecimiento)) {
@@ -173,7 +182,7 @@ class AutorizacionRepository @Inject constructor(
             ) == null
         ) { "Ya existe una autorización vigente para este hospital; revóquela antes de registrar otra" }
 
-        return autorizacionDao.insertar(
+        val id = autorizacionDao.insertar(
             AutorizacionEntity(
                 idPaciente = idPaciente,
                 idEstablecimientoAutorizado = hospital.id,
@@ -183,5 +192,10 @@ class AutorizacionRepository @Inject constructor(
                 estado = EstadoAutorizacion.VIGENTE
             )
         )
+        auditoria.registrar(
+            sesion.idUsuario, idPaciente, AccionAuditoria.REGISTRO_AUTORIZACION,
+            ResultadoAuditoria.PERMITIDO, "Hospital ${hospital.nombre}, $dias días", ahora
+        )
+        return id
     }
 }

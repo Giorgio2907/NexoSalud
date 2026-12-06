@@ -14,6 +14,7 @@ import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
 import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 import pe.edu.unmsm.nexosalud.data.local.TipoItem
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
+import pe.edu.unmsm.nexosalud.data.repository.AuditoriaRepository
 import pe.edu.unmsm.nexosalud.data.repository.AuthRepository
 import pe.edu.unmsm.nexosalud.data.repository.ItemNuevo
 import pe.edu.unmsm.nexosalud.data.repository.ResumenRepository
@@ -44,7 +45,7 @@ class ResumenRepositoryTest {
             usuarios.insertar(
                 UsuarioEntity(2, 2, "admin.hospital", HashClave.crear("Clave123!"))
             )
-            auth = AuthRepository(usuarios, establecimientos)
+            auth = AuthRepository(usuarios, establecimientos, AuditoriaRepository(FakeRegistroAuditoriaDao()))
 
             val pacientes = FakePacienteDao()
             idPaciente = pacientes.insertar(

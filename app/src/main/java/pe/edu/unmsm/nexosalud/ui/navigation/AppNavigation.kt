@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.People
@@ -53,6 +54,8 @@ import pe.edu.unmsm.nexosalud.model.AutorizacionViewModel
 import pe.edu.unmsm.nexosalud.ui.screens.autorizacion.NuevaAutorizacionScreen
 import pe.edu.unmsm.nexosalud.ui.screens.recibidas.DetalleRecibidaScreen
 import pe.edu.unmsm.nexosalud.ui.screens.recibidas.RecibidasScreen
+import pe.edu.unmsm.nexosalud.model.AuditoriaViewModel
+import pe.edu.unmsm.nexosalud.ui.screens.auditoria.AuditoriaScreen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavigation(
@@ -63,6 +66,7 @@ fun AppNavigation(
     referenciaViewModel: ReferenciaViewModel,
     autorizacionViewModel: AutorizacionViewModel,
     recibidasViewModel: RecibidasViewModel,
+    auditoriaViewModel: AuditoriaViewModel,
     estadoServidor: EstadoSesionServidor,
     onCerrarSesion: () -> Unit
 ) {
@@ -79,6 +83,7 @@ fun AppNavigation(
         Routes.NuevaAutorizacion.ruta -> Routes.NuevaAutorizacion.titulo
         Routes.Recibidas.ruta -> Routes.Recibidas.titulo
         Routes.DetalleRecibida.ruta -> Routes.DetalleRecibida.titulo
+        Routes.Auditoria.ruta -> Routes.Auditoria.titulo
         else -> Routes.Inicio.titulo
     }
 
@@ -94,6 +99,7 @@ fun AppNavigation(
         if (sesion.esCmi) add(ItemBarra(Routes.Pacientes, Icons.Default.People))
         if (sesion.esHospital) add(ItemBarra(Routes.Recibidas, Icons.Default.Inbox))
         add(ItemBarra(Routes.Catalogo, Icons.Default.Description))
+        add(ItemBarra(Routes.Auditoria, Icons.Default.History))
     }
 
     Scaffold(
@@ -256,6 +262,7 @@ fun AppNavigation(
             }
 
             composable(Routes.Catalogo.ruta) { CatalogoScreen(diagnosticoViewModel) }
+            composable(Routes.Auditoria.ruta) { AuditoriaScreen(sesion, auditoriaViewModel) }
         }
     }
 }

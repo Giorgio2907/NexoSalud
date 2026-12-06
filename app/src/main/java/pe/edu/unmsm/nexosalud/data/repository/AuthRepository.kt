@@ -7,7 +7,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import pe.edu.unmsm.nexosalud.data.auth.HashClave
 import pe.edu.unmsm.nexosalud.data.auth.Sesion
+import pe.edu.unmsm.nexosalud.data.local.AccionAuditoria
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
+import pe.edu.unmsm.nexosalud.data.local.ResultadoAuditoria
 import pe.edu.unmsm.nexosalud.data.local.UsuarioDao
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,7 +17,8 @@ import javax.inject.Singleton
 @Singleton
 class AuthRepository @Inject constructor(
     private val usuarioDao: UsuarioDao,
-    private val establecimientoDao: EstablecimientoDao
+    private val establecimientoDao: EstablecimientoDao,
+    private val auditoria: AuditoriaRepository
 ) {
     private val _sesion = MutableStateFlow<Sesion?>(null)
     val sesion: StateFlow<Sesion?> = _sesion.asStateFlow()
@@ -32,6 +35,11 @@ class AuthRepository @Inject constructor(
             HashClave.verificar(clave, usuario?.claveHash ?: HashClave.hashDeRelleno)
         }
         if (usuario == null || !claveValida) {
+            // RF11: el intento fallido queda registrado, con el nombre que se escribió
+            auditoria.registrar(
+                usuario?.id, null, AccionAuditoria.INICIO_SESION, ResultadoAuditoria.DENEGADO,
+                "Usuario: ${nombre.take(40)}"
+            )
             throw IllegalArgumentException(MENSAJE_INVALIDO)
         }
 
@@ -44,6 +52,9 @@ class AuthRepository @Inject constructor(
             idEstablecimiento = establecimiento.id,
             nombreEstablecimiento = establecimiento.nombre,
             tipoEstablecimiento = establecimiento.tipo
+        )
+        auditoria.registrar(
+            usuario.id, null, AccionAuditoria.INICIO_SESION, ResultadoAuditoria.PERMITIDO
         )
         _sesion.value = nueva
         return nueva
