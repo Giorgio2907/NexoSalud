@@ -69,6 +69,8 @@ object AccionAuditoria {
     const val REGISTRO_AUTORIZACION = "REGISTRO_AUTORIZACION"
     const val REVOCACION_AUTORIZACION = "REVOCACION_AUTORIZACION"
     const val CONFIRMACION_CONTRARREFERENCIA = "CONFIRMACION_CONTRARREFERENCIA"
+    // RF17: carga del CSV de validación anonimizado
+    const val CARGA_VALIDACION = "CARGA_VALIDACION"
     // Solo los registra el servidor
     const val ACCESO_NO_PERMITIDO = "ACCESO_NO_PERMITIDO"
 }
@@ -86,6 +88,7 @@ fun nombreAccionAuditoria(accion: String): String = when (accion) {
     AccionAuditoria.REGISTRO_AUTORIZACION -> "Registro de autorización"
     AccionAuditoria.REVOCACION_AUTORIZACION -> "Revocación de autorización"
     AccionAuditoria.CONFIRMACION_CONTRARREFERENCIA -> "Confirmación de contrarreferencia"
+    AccionAuditoria.CARGA_VALIDACION -> "Carga de datos de validación"
     AccionAuditoria.ACCESO_NO_PERMITIDO -> "Acceso fuera de su perfil"
     else -> accion
 }

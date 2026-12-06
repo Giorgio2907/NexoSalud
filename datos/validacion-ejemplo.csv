@@ -1,0 +1,14 @@
+# Datos simulados: NO son de la DIRIS Lima Norte. Sirven para probar la carga (RF17).
+# Las tres últimas filas se rechazan a propósito: CIE-10 fuera del catálogo, un posible DNI y columnas de menos.
+codigo_anonimizado;cie10;medicamentos;alergias;resultados
+PAC-1001;I10;Enalapril 10 mg|Aspirina 100 mg;Ninguna conocida;Presión 160/100
+PAC-1002;K29.7;Omeprazol 20 mg;Penicilina;Dolor epigástrico
+PAC-1003;E11.9;Metformina 850 mg;Ninguna conocida;Glucosa en ayunas 180 mg/dL|HbA1c 8,2 %
+PAC-1004;J45.9;Salbutamol inhalador;Ácido acetilsalicílico;Flujo espiratorio 60 %
+PAC-1005;N20.0;Ketorolaco 10 mg;Ninguna conocida;Ecografía renal: cálculo de 9 mm
+PAC-1006;C50.9;;Ninguna conocida;Mamografía BI-RADS 5
+PAC-1007;I21.9;Aspirina 100 mg|Atorvastatina 40 mg;Ninguna conocida;Troponina elevada
+PAC-1008;D50.9;Sulfato ferroso 300 mg;Ninguna conocida;Hemoglobina 8,5 g/dL
+PAC-1009;Z99.9;Paracetamol 500 mg;Ninguna conocida;Control
+PAC-1010;R51;Paracetamol 500 mg;Ninguna conocida;DNI 45678912 en la nota
+PAC-1011;K30;Omeprazol 20 mg

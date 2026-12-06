@@ -37,6 +37,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
+import pe.edu.unmsm.nexosalud.model.ImportacionViewModel
 import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
 
 @Composable
@@ -44,6 +45,7 @@ fun InicioScreen(
     sesion: Sesion,
     estadoServidor: EstadoSesionServidor,
     referenciaViewModel: ReferenciaViewModel,
+    importacionViewModel: ImportacionViewModel,
     onAbrirCatalogo: () -> Unit,
     onCerrarSesion: () -> Unit
 ) {
@@ -121,6 +123,8 @@ fun InicioScreen(
 
         if (sesion.esCmi) {
             TarjetaServidor(referenciaViewModel)
+
+            TarjetaValidacion(importacionViewModel)
 
             // Con la pestaña Panel, el catálogo del CMI se abre desde aquí
             OutlinedButton(
