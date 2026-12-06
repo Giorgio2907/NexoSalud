@@ -15,7 +15,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -41,6 +44,7 @@ fun InicioScreen(
     sesion: Sesion,
     estadoServidor: EstadoSesionServidor,
     referenciaViewModel: ReferenciaViewModel,
+    onAbrirCatalogo: () -> Unit,
     onCerrarSesion: () -> Unit
 ) {
     val esquema = MaterialTheme.colorScheme
@@ -117,6 +121,18 @@ fun InicioScreen(
 
         if (sesion.esCmi) {
             TarjetaServidor(referenciaViewModel)
+
+            // Con la pestaña Panel, el catálogo del CMI se abre desde aquí
+            OutlinedButton(
+                onClick = onAbrirCatalogo,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Icon(Icons.Default.Description, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Catálogo CIE-10")
+            }
         }
 
         OutlinedButton(

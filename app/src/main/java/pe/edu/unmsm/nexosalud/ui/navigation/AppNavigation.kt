@@ -57,6 +57,9 @@ import pe.edu.unmsm.nexosalud.ui.screens.recibidas.RecibidasScreen
 import pe.edu.unmsm.nexosalud.model.AuditoriaViewModel
 import pe.edu.unmsm.nexosalud.model.ContrarreferenciaViewModel
 import pe.edu.unmsm.nexosalud.ui.screens.auditoria.AuditoriaScreen
+import pe.edu.unmsm.nexosalud.model.PanelViewModel
+import pe.edu.unmsm.nexosalud.ui.screens.panel.PanelScreen
+import androidx.compose.material.icons.filled.BarChart
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavigation(
@@ -69,6 +72,7 @@ fun AppNavigation(
     recibidasViewModel: RecibidasViewModel,
     auditoriaViewModel: AuditoriaViewModel,
     contrarreferenciaViewModel: ContrarreferenciaViewModel,
+    panelViewModel: PanelViewModel,
     estadoServidor: EstadoSesionServidor,
     onCerrarSesion: () -> Unit
 ) {
@@ -86,6 +90,7 @@ fun AppNavigation(
         Routes.Recibidas.ruta -> Routes.Recibidas.titulo
         Routes.DetalleRecibida.ruta -> Routes.DetalleRecibida.titulo
         Routes.Auditoria.ruta -> Routes.Auditoria.titulo
+        Routes.Panel.ruta -> Routes.Panel.titulo
         else -> Routes.Inicio.titulo
     }
 
@@ -95,12 +100,14 @@ fun AppNavigation(
         else -> esquema.primaryContainer to esquema.onPrimaryContainer
     }
 
-    // Las pestañas dependen del perfil: solo el CMI registra pacientes
+    // Las pestañas dependen del perfil: solo el CMI registra pacientes y ve el panel (RF15).
+    // En el CMI el catálogo pasa a un botón de Inicio: con cinco pestañas su nombre no entra.
     val items = buildList {
         add(ItemBarra(Routes.Inicio, Icons.Default.Home))
         if (sesion.esCmi) add(ItemBarra(Routes.Pacientes, Icons.Default.People))
+        if (sesion.esCmi) add(ItemBarra(Routes.Panel, Icons.Default.BarChart))
         if (sesion.esHospital) add(ItemBarra(Routes.Recibidas, Icons.Default.Inbox))
-        add(ItemBarra(Routes.Catalogo, Icons.Default.Description))
+        if (sesion.esHospital) add(ItemBarra(Routes.Catalogo, Icons.Default.Description))
         add(ItemBarra(Routes.Auditoria, Icons.Default.History))
     }
 
@@ -139,7 +146,17 @@ fun AppNavigation(
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(Routes.Inicio.ruta) {
-                InicioScreen(sesion, estadoServidor, referenciaViewModel, onCerrarSesion)
+                InicioScreen(
+                    sesion = sesion,
+                    estadoServidor = estadoServidor,
+                    referenciaViewModel = referenciaViewModel,
+                    onAbrirCatalogo = { navController.navigate(Routes.Catalogo.ruta) },
+                    onCerrarSesion = onCerrarSesion
+                )
+            }
+
+            if (sesion.esCmi) {
+                composable(Routes.Panel.ruta) { PanelScreen(panelViewModel) }
             }
 
             if (sesion.esHospital) {
@@ -287,7 +304,10 @@ private fun BottomBar(
                                         rutaActual == Routes.NuevoResumen.ruta ||
                                         rutaActual == Routes.NuevaAutorizacion.ruta ||
                                         rutaActual == Routes.NuevaReferencia.ruta)) ||
-                        (item.ruta == Routes.Recibidas && rutaActual == Routes.DetalleRecibida.ruta),
+                        (item.ruta == Routes.Recibidas && rutaActual == Routes.DetalleRecibida.ruta) ||
+                        // En el CMI el catálogo se abre desde Inicio
+                        (item.ruta == Routes.Inicio && rutaActual == Routes.Catalogo.ruta &&
+                                items.none { it.ruta == Routes.Catalogo }),
                 onClick = {
                     navController.navigate(item.ruta.ruta) {
                         popUpTo(navController.graph.findStartDestination().id) {
