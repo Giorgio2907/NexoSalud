@@ -9,6 +9,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import pe.edu.unmsm.nexosalud.data.local.AppDatabase
 import pe.edu.unmsm.nexosalud.data.local.AutorizacionDao
+import pe.edu.unmsm.nexosalud.data.local.ContrarreferenciaDao
+import pe.edu.unmsm.nexosalud.data.local.RegistroAuditoriaDao
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Dao
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
 import pe.edu.unmsm.nexosalud.data.local.PacienteDao
@@ -48,4 +50,10 @@ object DatabaseModule {
 
     @Provides
     fun provideAutorizacionDao(db: AppDatabase): AutorizacionDao = db.autorizacionDao()
+
+    @Provides
+    fun provideRegistroAuditoriaDao(db: AppDatabase): RegistroAuditoriaDao = db.registroAuditoriaDao()
+
+    @Provides
+    fun provideContrarreferenciaDao(db: AppDatabase): ContrarreferenciaDao = db.contrarreferenciaDao()
 }

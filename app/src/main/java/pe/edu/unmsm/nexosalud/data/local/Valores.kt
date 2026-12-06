@@ -59,3 +59,30 @@ fun nombreEstadoAutorizacion(estado: String): String = when (estado) {
     EstadoAutorizacion.VENCIDA -> "Vencida"
     else -> estado
 }
+
+// RF11: qué se hizo y con qué resultado
+object AccionAuditoria {
+    const val INICIO_SESION = "INICIO_SESION"
+    const val CONSULTA_RESUMEN = "CONSULTA_RESUMEN"
+    const val ENVIO_REFERENCIA = "ENVIO_REFERENCIA"
+    const val DECISION_PERTINENCIA = "DECISION_PERTINENCIA"
+    const val REGISTRO_AUTORIZACION = "REGISTRO_AUTORIZACION"
+    const val REVOCACION_AUTORIZACION = "REVOCACION_AUTORIZACION"
+    const val CONFIRMACION_CONTRARREFERENCIA = "CONFIRMACION_CONTRARREFERENCIA"
+}
+
+object ResultadoAuditoria {
+    const val PERMITIDO = "PERMITIDO"
+    const val DENEGADO = "DENEGADO"
+}
+
+fun nombreAccionAuditoria(accion: String): String = when (accion) {
+    AccionAuditoria.INICIO_SESION -> "Inicio de sesión"
+    AccionAuditoria.CONSULTA_RESUMEN -> "Consulta de resumen"
+    AccionAuditoria.ENVIO_REFERENCIA -> "Envío de referencia"
+    AccionAuditoria.DECISION_PERTINENCIA -> "Decisión de pertinencia"
+    AccionAuditoria.REGISTRO_AUTORIZACION -> "Registro de autorización"
+    AccionAuditoria.REVOCACION_AUTORIZACION -> "Revocación de autorización"
+    AccionAuditoria.CONFIRMACION_CONTRARREFERENCIA -> "Confirmación de contrarreferencia"
+    else -> accion
+}

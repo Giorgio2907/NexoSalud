@@ -13,10 +13,15 @@ import androidx.room.RoomDatabase
         ResumenClinicoEntity::class,
         ItemClinicoEntity::class,
         ReferenciaEntity::class,
-        AutorizacionEntity::class
+        AutorizacionEntity::class,
+        RegistroAuditoriaEntity::class,
+        ContrarreferenciaEntity::class
     ],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 2, to = 3)],
+    version = 4,
+    autoMigrations = [
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4)
+    ],
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -28,4 +33,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun resumenClinicoDao(): ResumenClinicoDao
     abstract fun referenciaDao(): ReferenciaDao
     abstract fun autorizacionDao(): AutorizacionDao
+    abstract fun registroAuditoriaDao(): RegistroAuditoriaDao
+    abstract fun contrarreferenciaDao(): ContrarreferenciaDao
 }

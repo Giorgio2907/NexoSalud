@@ -14,6 +14,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.exposed.sql.deleteAll
 import org.jetbrains.exposed.sql.transactions.transaction
+import pe.edu.unmsm.nexosalud.servidor.database.AuditoriaServidorTabla
+import pe.edu.unmsm.nexosalud.servidor.database.ContrarreferenciaTabla
 import pe.edu.unmsm.nexosalud.servidor.database.DatabaseFactory
 import pe.edu.unmsm.nexosalud.servidor.database.ReferenciaRecibidaTabla
 import pe.edu.unmsm.nexosalud.servidor.database.UsuarioServidorTabla
@@ -46,6 +48,8 @@ object Pruebas {
     fun prepararBase() {
         base
         transaction {
+            ContrarreferenciaTabla.deleteAll()
+            AuditoriaServidorTabla.deleteAll()
             ReferenciaRecibidaTabla.deleteAll()
             UsuarioServidorTabla.deleteAll()
             exec("DELETE FROM sqlite_sequence")

@@ -64,5 +64,49 @@ class MigracionTest {
 
     private companion object {
         const val NOMBRE = "migracion-test"
+        const val NOMBRE_4 = "migracion-test-4"
+    }
+
+    @Test
+    fun laMigracionDeLaVersion3ALa4ConservaLosDatosYCreaAuditoriaYContrarreferencia() {
+        helper.createDatabase(NOMBRE_4, 3).apply {
+            execSQL(
+                "INSERT INTO establecimiento (id_establecimiento, nombre, tipo, url_api) " +
+                    "VALUES (1, 'CMI El Progreso', 'CMI', '')"
+            )
+            execSQL(
+                "INSERT INTO paciente (id_paciente, codigo_anonimizado, fecha_registro) " +
+                    "VALUES (1, 'PAC-0001', '2026-12-05T08:00:00')"
+            )
+            execSQL(
+                "INSERT INTO usuario (id_usuario, id_establecimiento, nombre_usuario, clave_hash) " +
+                    "VALUES (1, 1, 'admin.cmi', 'hash')"
+            )
+            execSQL(
+                "INSERT INTO autorizacion (id_autorizacion, id_paciente, id_establecimiento_autorizado, " +
+                    "id_usuario_registro, fecha_inicio, fecha_fin, estado) " +
+                    "VALUES (1, 1, 1, 1, '2026-12-05T08:00:00', '2027-01-05T08:00:00', 'VIGENTE')"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(NOMBRE_4, 4, true)
+
+        db.query("SELECT COUNT(*) FROM autorizacion").use {
+            it.moveToFirst()
+            assertEquals(1, it.getInt(0))
+        }
+        db.execSQL(
+            "INSERT INTO registro_auditoria (id_usuario, id_paciente, fecha_hora, accion, resultado) " +
+                "VALUES (1, 1, '2026-12-05T09:00:00', 'ENVIO_REFERENCIA', 'DENEGADO')"
+        )
+        db.query("SELECT COUNT(*) FROM registro_auditoria").use {
+            it.moveToFirst()
+            assertEquals(1, it.getInt(0))
+        }
+        db.query("SELECT COUNT(*) FROM contrarreferencia").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
     }
 }

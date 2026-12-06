@@ -17,7 +17,11 @@ object DatabaseFactory {
         )
 
         transaction {
-            SchemaUtils.create(ReferenciaRecibidaTabla, UsuarioServidorTabla)
+            // create solo agrega las tablas que faltan: una base existente conserva sus datos
+            SchemaUtils.create(
+                ReferenciaRecibidaTabla, UsuarioServidorTabla,
+                AuditoriaServidorTabla, ContrarreferenciaTabla
+            )
         }
     }
 }

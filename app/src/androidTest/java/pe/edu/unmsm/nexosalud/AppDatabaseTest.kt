@@ -31,6 +31,10 @@ import pe.edu.unmsm.nexosalud.data.local.ReferenciaEntity
 import pe.edu.unmsm.nexosalud.data.local.AutorizacionEntity
 import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
+import pe.edu.unmsm.nexosalud.data.local.RegistroAuditoriaEntity
+import pe.edu.unmsm.nexosalud.data.local.ResultadoAuditoria
+import pe.edu.unmsm.nexosalud.data.local.AccionAuditoria
+import pe.edu.unmsm.nexosalud.data.local.ContrarreferenciaEntity
 
 @RunWith(AndroidJUnit4::class)
 class AppDatabaseTest {
@@ -471,5 +475,75 @@ class AppDatabaseTest {
         assertNull(intento)
         // La tabla sigue intacta
         assertEquals(1, dao.listar().first().size)
+    }
+
+    private fun registro(usuario: Int?, paciente: Int?, hora: String, resultado: String) =
+        RegistroAuditoriaEntity(
+            idUsuario = usuario, idPaciente = paciente, fechaHora = hora,
+            accion = AccionAuditoria.ENVIO_REFERENCIA, resultado = resultado
+        )
+
+    @Test
+    fun laAuditoriaSeFiltraPorResultadoPacienteYFecha() = runBlocking {
+        val (paciente, _, usuario) = prepararAutorizaciones()
+        val dao = db.registroAuditoriaDao()
+        dao.insertar(registro(usuario, paciente, "2026-12-05T09:00:00", ResultadoAuditoria.PERMITIDO))
+        dao.insertar(registro(usuario, paciente, "2026-12-05T10:00:00", ResultadoAuditoria.DENEGADO))
+        dao.insertar(registro(usuario, null, "2026-12-06T08:00:00", ResultadoAuditoria.PERMITIDO))
+
+        // Sin filtros: todo, del más reciente al más antiguo
+        val todo = dao.filtrar().first()
+        assertEquals(3, todo.size)
+        assertEquals("2026-12-06T08:00:00", todo.first().fechaHora)
+
+        assertEquals(1, dao.filtrar(resultado = ResultadoAuditoria.DENEGADO).first().size)
+        assertEquals(2, dao.filtrar(idPaciente = paciente).first().size)
+        assertEquals(
+            2,
+            dao.filtrar(desde = "2026-12-05T00:00:00", hasta = "2026-12-05T23:59:59").first().size
+        )
+    }
+
+    @Test
+    fun laAuditoriaAceptaUnRegistroSinUsuarioNiPaciente() = runBlocking {
+        // Un inicio de sesión fallido no tiene usuario conocido ni paciente
+        db.registroAuditoriaDao().insertar(
+            RegistroAuditoriaEntity(
+                idUsuario = null, idPaciente = null, fechaHora = "2026-12-05T09:00:00",
+                accion = AccionAuditoria.INICIO_SESION, resultado = ResultadoAuditoria.DENEGADO,
+                detalle = "usuario.desconocido"
+            )
+        )
+
+        assertEquals(1, db.registroAuditoriaDao().filtrar().first().size)
+    }
+
+    @Test
+    fun unaReferenciaSoloPuedeTenerUnaContrarreferencia() = runBlocking {
+        val (paciente, hospital, _) = prepararAutorizaciones()
+        val cmi = db.establecimientoDao().insertar(
+            EstablecimientoEntity(nombre = "CMI 2", tipo = TipoEstablecimiento.CMI)
+        ).toInt()
+        val referencia = db.referenciaDao().insertar(
+            ReferenciaEntity(
+                idPaciente = paciente, idEstablecimientoOrigen = cmi,
+                idEstablecimientoDestino = hospital,
+                especialidadSolicitada = "Cardiología", fecha = "2026-12-05T10:00:00"
+            )
+        ).toInt()
+        val dao = db.contrarreferenciaDao()
+        val contra = ContrarreferenciaEntity(
+            idReferencia = referencia, indicaciones = "Control en 30 días",
+            fechaEnvio = "2026-12-05T12:00:00"
+        )
+        dao.insertar(contra)
+
+        assertNull(dao.buscarPorReferencia(referencia)?.fechaConfirmacion)
+        try {
+            dao.insertar(contra.copy(indicaciones = "Otra"))
+            fail("La base debió rechazar una segunda contrarreferencia")
+        } catch (e: SQLiteConstraintException) {
+            // Esperado: id_referencia es único
+        }
     }
 }
