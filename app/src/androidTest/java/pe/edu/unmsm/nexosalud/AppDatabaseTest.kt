@@ -620,4 +620,44 @@ class AppDatabaseTest {
         assertNull(guardada.pctReferenciasIncompletas)
         assertNull(guardada.pasosRegistro)
     }
+
+    private fun item(tipo: String) = ItemClinicoEntity(
+        idResumen = 0, tipo = tipo, descripcion = "Prueba", fechaRegistro = "2026-12-06T09:00:00"
+    )
+
+    @Test
+    fun tiposDelUltimoResumenTomaSoloElUltimoDeLosPacientesReferidosDesdeElOrigen() = runBlocking {
+        val (referido, cmi, hospital) = prepararReferencias()
+        val otro = db.pacienteDao().insertar(
+            PacienteEntity(codigoAnonimo = "PAC-0002", fechaRegistro = "2026-11-27T08:00:00")
+        ).toInt()
+        db.referenciaDao().insertar(
+            ReferenciaEntity(
+                idPaciente = referido, idEstablecimientoOrigen = cmi,
+                idEstablecimientoDestino = hospital,
+                especialidadSolicitada = "Cardiología", fecha = "2026-12-06T10:00:00"
+            )
+        )
+        val dao = db.resumenClinicoDao()
+        fun resumen(paciente: Int) = ResumenClinicoEntity(
+            idPaciente = paciente, idEstablecimientoOrigen = cmi,
+            fechaGeneracion = "2026-12-06T09:00:00"
+        )
+        dao.guardarCompleto(resumen(referido), listOf(item(TipoItem.ALERGIA)))
+        dao.guardarCompleto(
+            resumen(referido),
+            listOf(item(TipoItem.MEDICAMENTO), item(TipoItem.RESULTADO))
+        )
+        // El otro paciente no tiene referencias del CMI: no entra
+        dao.guardarCompleto(resumen(otro), listOf(item(TipoItem.ALERGIA)))
+
+        val filas = dao.tiposDelUltimoResumen(cmi)
+
+        assertEquals(
+            setOf(TipoItem.MEDICAMENTO, TipoItem.RESULTADO),
+            filas.map { it.tipo }.toSet()
+        )
+        assertTrue(filas.all { it.idPaciente == referido })
+        assertTrue(dao.tiposDelUltimoResumen(hospital).isEmpty())
+    }
 }

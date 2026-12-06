@@ -32,4 +32,15 @@ abstract class ResumenClinicoDao {
     @Transaction
     @Query("SELECT * FROM resumen_clinico WHERE id_paciente = :idPaciente ORDER BY id_resumen DESC LIMIT 1")
     abstract suspend fun ultimoConItems(idPaciente: Int): ResumenConItems?
+
+    // RNF15: en una sola consulta, los tipos de ítem del último resumen de cada paciente
+    // referido desde el establecimiento (antes era una consulta por paciente)
+    @Query(
+        "SELECT r.id_paciente, i.tipo FROM resumen_clinico r " +
+            "JOIN item_clinico i ON i.id_resumen = r.id_resumen " +
+            "WHERE r.id_resumen IN (SELECT MAX(id_resumen) FROM resumen_clinico GROUP BY id_paciente) " +
+            "AND r.id_paciente IN " +
+            "(SELECT id_paciente FROM referencia WHERE id_establecimiento_origen = :idOrigen)"
+    )
+    abstract suspend fun tiposDelUltimoResumen(idOrigen: Int): List<TipoDelUltimoResumen>
 }

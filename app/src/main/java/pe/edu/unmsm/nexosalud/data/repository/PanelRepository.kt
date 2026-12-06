@@ -74,16 +74,15 @@ class PanelRepository @Inject constructor(
             .mapNotNull { Indicadores.idReferenciaDelDetalle(it.detalle) }
             .toSet()
 
-        // Un paciente con varias referencias tiene un solo último resumen: se lee una vez
-        val tiposPorPaciente = mutableMapOf<Int, Set<String>>()
+        // RNF15: los tipos del último resumen de todos los pacientes salen de una sola consulta
+        val tiposPorPaciente = resumenDao.tiposDelUltimoResumen(sesion.idEstablecimiento)
+            .groupBy({ it.idPaciente }, { it.tipo })
+            .mapValues { it.value.toSet() }
         val medidas = referencias.map { r ->
-            val tipos = tiposPorPaciente.getOrPut(r.idPaciente) {
-                resumenDao.ultimoConItems(r.idPaciente)?.items?.map { it.tipo }?.toSet().orEmpty()
-            }
             ReferenciaMedida(
                 id = r.id,
                 enviada = r.estado != EstadoReferencia.REGISTRADA,
-                tiposEnResumen = tipos,
+                tiposEnResumen = tiposPorPaciente[r.idPaciente].orEmpty(),
                 tieneContrarreferencia = r.id in contras,
                 envioAuditado = r.id in referenciasConEnvioPermitido
             )

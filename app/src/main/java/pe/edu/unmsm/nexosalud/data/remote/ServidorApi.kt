@@ -205,6 +205,9 @@ class KtorServidorApi(
             bloque()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: ConexionSinCifrarException) {
+            Log.e("API", "Conexión sin HTTPS bloqueada", e)
+            Resultado.Error(SIN_HTTPS)
         } catch (e: IOException) {
             Log.e("API", "Sin conexión con el servidor", e)
             Resultado.Error(SIN_CONEXION)
@@ -235,8 +238,9 @@ class KtorServidorApi(
 
     private fun base(direccion: String) = direccion.trimEnd('/')
 
-    private companion object {
+    companion object {
         const val SIN_CONEXION = "No se pudo conectar con el servidor"
+        const val SIN_HTTPS = "La dirección del servidor debe usar https://"
         const val SESION_VENCIDA =
             "La sesión con el servidor venció o no se pudo abrir: cierre sesión y vuelva a ingresar"
     }

@@ -26,7 +26,9 @@ android {
         release {
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                // M7: R8 sobre todo el APK, también el código propio. Se quitó packageScope:
+                // la optimización parcial movía clases de kotlin.collections y la app
+                // se cerraba al abrir (IllegalAccessError).
             }
         }
     }

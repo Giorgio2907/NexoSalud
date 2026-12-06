@@ -1,13 +1,14 @@
 # Inventario de dependencias
 
-Fecha de revisión: 04/12/2026. El responsable de cada fila puede cambiarse.
-Verificar contra `gradle/libs.versions.toml` y `servidor/build.gradle.kts`.
+Fecha de revisión: 06/12/2026 (Sprint 5, paso 5.6b). El responsable de cada fila puede cambiarse.
+Verificar contra `gradle/libs.versions.toml`, `servidor/build.gradle.kts` y
+`servidor/settings.gradle.kts`.
 
 ## App Android
 
 | Componente | Versión | Para qué sirve | Responsable |
 |---|---|---|---|
-| Android Gradle Plugin | 9.5.3 | Compilar la app | Imanol |
+| Android Gradle Plugin | 9.5.3 | Compilar la app (incluye R8 9.5) | Imanol |
 | Kotlin | 2.2.10 | Lenguaje | Imanol |
 | KSP | 2.2.10-2.0.2 | Genera código de Room y Hilt | Imanol |
 | Compose BOM | 2026.02.01 | Interfaz | Klismann |
@@ -22,14 +23,27 @@ Verificar contra `gradle/libs.versions.toml` y `servidor/build.gradle.kts`.
 
 | Componente | Versión | Para qué sirve | Responsable |
 |---|---|---|---|
-| Ktor server (core, netty, config-yaml, auth, auth-jwt, content-negotiation) | versión del proyecto base del profesor (verificar) | Servidor HTTP y JWT | Klismann |
+| Ktor server (core, netty, config-yaml, auth, auth-jwt, content-negotiation) | 3.6.1 (`ktor-version-catalog`) | Servidor HTTP y JWT | Klismann |
+| Kotlin (servidor) | 2.4.20 | Lenguaje | Klismann |
 | Exposed | 0.47.0 | ORM | Angelo |
-| sqlite-jdbc | 3.46.1.3 | Controlador de SQLite | Angelo |
-| java-jwt (transitiva de auth-jwt) | verificar | Firma de tokens | Noe |
-| logback-classic | versión del catálogo | Registros | Noe |
+| sqlite-jdbc | **3.54.1.0** (antes 3.46.1.3) | Controlador de SQLite | Angelo |
+| java-jwt (transitiva de auth-jwt) | la que trae Ktor 3.6.1 | Firma de tokens | Noe |
+| logback-classic | 1.6.3 | Registros | Noe |
+| Imagen base (Docker) | `eclipse-temurin:21-jdk` para compilar, `eclipse-temurin:21-jre` para ejecutar | Despliegue en la nube (RNF24) | Klismann |
 
-## Escaneo
+## Escaneo (M2)
 
-Dependabot está configurado (`.github/dependabot.yml`). Después de subir el repositorio,
-guardar la captura de `Security > Dependabot alerts` en `evidencias/`.
-Las vulnerabilidades críticas abiertas bloquean la liberación.
+- Dependabot está configurado (`.github/dependabot.yml`) para la app (`/`) y el servidor
+  (`/servidor`), con revisión semanal. Al 06/12/2026 tenía abiertas propuestas de
+  actualización para Navigation, Hilt, Kotlin, kotlinx.serialization, Room, Ktor, Exposed
+  y sqlite-jdbc.
+- **Aplicada en el Sprint 5:** sqlite-jdbc 3.46.1.3 → 3.54.1.0. Las 103 pruebas del
+  servidor siguen pasando.
+- **No aplicada:** Exposed 0.47.0 → 1.x. Es un cambio mayor de API (paquetes y DSL nuevos)
+  que obliga a reescribir las tablas y los repositorios del servidor. Queda como deuda
+  técnica declarada en la matriz.
+- Las demás propuestas de Dependabot (versiones menores de la app) quedan para después de
+  la exposición, para no cambiar dependencias sin volver a correr todo.
+- Falta: activar **Dependabot alerts** en GitHub (Settings → Code security) y guardar la
+  captura de `Security > Dependabot alerts` en `evidencias/`. Las vulnerabilidades críticas
+  abiertas bloquean la liberación.

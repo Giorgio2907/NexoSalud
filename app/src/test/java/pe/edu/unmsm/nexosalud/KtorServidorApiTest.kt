@@ -46,7 +46,7 @@ class KtorServidorApiTest {
     }
 
     private fun apiCon(motor: MockEngine, almacen: AlmacenToken = this.almacen): ServidorApi =
-        KtorServidorApi(HttpClienteFormat.crear(motor), almacen)
+        KtorServidorApi(HttpClienteFormat.crear(motor, permitirHttp = true), almacen)
 
     private fun api(
         estado: HttpStatusCode,
@@ -364,5 +364,24 @@ class KtorServidorApiTest {
         assertTrue(resultado is Resultado.Exito)
         assertEquals("http://10.0.2.2:8080/api/contrarreferencias/confirmar", url)
         assertEquals(5, Json.parseToJsonElement(cuerpo).jsonObject["idReferenciaOrigen"]!!.jsonPrimitive.int)
+    }
+
+    @Test
+    fun fueraDeDebugUnaDireccionHttpSeBloqueaAntesDeConectar() = runBlocking {
+        // M5: CIO no consulta el network_security_config, así que el cliente lo impide
+        val urls = mutableListOf<String>()
+        val motor = MockEngine { peticion ->
+            urls += peticion.url.toString()
+            respond("OK", HttpStatusCode.OK)
+        }
+        val api = KtorServidorApi(HttpClienteFormat.crear(motor, permitirHttp = false), almacen)
+
+        val http = api.probarConexion("http://10.0.2.2:8080")
+        val https = api.probarConexion("https://nexo-salud.onrender.com")
+
+        assertEquals(Resultado.Error(KtorServidorApi.SIN_HTTPS), http)
+        assertTrue(https is Resultado.Exito)
+        // La petición HTTP nunca llegó a salir
+        assertEquals(listOf("https://nexo-salud.onrender.com/salud"), urls)
     }
 }

@@ -16,6 +16,7 @@ import pe.edu.unmsm.nexosalud.data.local.ItemClinicoEntity
 import pe.edu.unmsm.nexosalud.data.local.ResumenClinicoDao
 import pe.edu.unmsm.nexosalud.data.local.ResumenClinicoEntity
 import pe.edu.unmsm.nexosalud.data.local.ResumenConItems
+import pe.edu.unmsm.nexosalud.data.local.TipoDelUltimoResumen
 import pe.edu.unmsm.nexosalud.data.local.UsuarioDao
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
 import pe.edu.unmsm.nexosalud.data.local.ReferenciaDao
@@ -111,6 +112,13 @@ class FakeResumenClinicoDao : ResumenClinicoDao() {
         resumenes.map { lista -> lista.filter { it.resumen.idPaciente == idPaciente } }
     override suspend fun ultimoConItems(idPaciente: Int): ResumenConItems? =
         resumenes.value.firstOrNull { it.resumen.idPaciente == idPaciente }
+
+    // La fake no conoce las referencias: devuelve el último resumen de todos los pacientes
+    override suspend fun tiposDelUltimoResumen(idOrigen: Int): List<TipoDelUltimoResumen> =
+        resumenes.value.groupBy { it.resumen.idPaciente }
+            .flatMap { (idPaciente, lista) ->
+                lista.maxBy { it.resumen.id }.items.map { TipoDelUltimoResumen(idPaciente, it.tipo) }
+            }
 
 }
 class FakeReferenciaDao : ReferenciaDao {

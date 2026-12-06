@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import pe.edu.unmsm.nexosalud.BuildConfig
 import pe.edu.unmsm.nexosalud.data.remote.AlmacenToken
 import pe.edu.unmsm.nexosalud.data.remote.HttpClienteFormat
 import pe.edu.unmsm.nexosalud.data.remote.KtorServidorApi
@@ -18,7 +19,8 @@ object RedModule {
 
     @Provides
     @Singleton
-    fun provideHttpClient(): HttpClient = HttpClienteFormat.crear(CIO.create())
+    fun provideHttpClient(): HttpClient =
+        HttpClienteFormat.crear(CIO.create(), permitirHttp = BuildConfig.DEBUG)
 
     @Provides
     @Singleton
