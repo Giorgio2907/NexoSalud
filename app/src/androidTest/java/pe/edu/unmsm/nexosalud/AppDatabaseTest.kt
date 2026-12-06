@@ -546,4 +546,33 @@ class AppDatabaseTest {
             // Esperado: id_referencia es único
         }
     }
+
+    @Test
+    fun confirmarLaRecepcionActualizaLaContrarreferenciaConUpdate() = runBlocking {
+        val (paciente, hospital, _) = prepararAutorizaciones()
+        val cmi = db.establecimientoDao().insertar(
+            EstablecimientoEntity(nombre = "CMI 3", tipo = TipoEstablecimiento.CMI)
+        ).toInt()
+        val referencia = db.referenciaDao().insertar(
+            ReferenciaEntity(
+                idPaciente = paciente, idEstablecimientoOrigen = cmi,
+                idEstablecimientoDestino = hospital,
+                especialidadSolicitada = "Cardiología", fecha = "2026-12-05T10:00:00"
+            )
+        ).toInt()
+        val dao = db.contrarreferenciaDao()
+        dao.insertar(
+            ContrarreferenciaEntity(
+                idReferencia = referencia, indicaciones = "Control en 30 días",
+                fechaEnvio = "2026-12-05T12:00:00"
+            )
+        )
+        val guardada = dao.buscarPorReferencia(referencia)!!
+
+        val cambiadas = dao.actualizar(guardada.copy(fechaConfirmacion = "2026-12-05T21:00:00"))
+
+        assertEquals(1, cambiadas)
+        assertEquals("2026-12-05T21:00:00", dao.buscarPorReferencia(referencia)!!.fechaConfirmacion)
+        assertEquals(1, dao.listar().first().size)
+    }
 }

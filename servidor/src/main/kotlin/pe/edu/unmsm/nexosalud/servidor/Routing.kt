@@ -17,6 +17,8 @@ import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
 import pe.edu.unmsm.nexosalud.servidor.modelo.ContrarreferenciaRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.ContrarreferenciaResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.RegistroContrarreferencia
+import pe.edu.unmsm.nexosalud.servidor.modelo.ConfirmacionContrarreferencia
+import pe.edu.unmsm.nexosalud.servidor.modelo.ConfirmacionContrarreferenciaRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.RevocacionRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.RevocacionResponse
@@ -256,6 +258,39 @@ fun Application.configureRouting() {
                     RegistroContrarreferencia.YaRegistrada -> call.respond(
                         HttpStatusCode.Conflict,
                         ErrorResponse("La referencia ya tiene contrarreferencia")
+                    )
+                }
+            }
+
+            // RF14: el CMI descarga las contrarreferencias que aún no confirma
+            get("/api/contrarreferencias") {
+                val yo = call.exigirRol(Roles.CMI) ?: return@get
+                call.respond(ReferenciaRepositorio().pendientesDe(yo.establecimiento))
+            }
+
+            // RF14: el CMI confirma la recepción; solo de sus propias referencias (sale del token)
+            post("/api/contrarreferencias/confirmar") {
+                val yo = call.exigirRol(Roles.CMI) ?: return@post
+                val request = call.recibirOError<ConfirmacionContrarreferenciaRequest>() ?: return@post
+                val r = ReferenciaRepositorio().confirmarContrarreferencia(
+                    yo.establecimiento, request.idReferenciaOrigen
+                )
+                when (r) {
+                    is ConfirmacionContrarreferencia.Confirmada -> {
+                        auditoria.registrar(
+                            yo.usuario, yo.rol, yo.establecimiento, r.codigoPaciente,
+                            AccionAuditoria.CONFIRMACION_CONTRARREFERENCIA, ResultadoAuditoria.PERMITIDO,
+                            "Referencia ${request.idReferenciaOrigen}"
+                        )
+                        call.respond(HttpStatusCode.OK, MensajeResponse("Recepción confirmada"))
+                    }
+                    ConfirmacionContrarreferencia.SinReferencia -> call.respond(
+                        HttpStatusCode.NotFound,
+                        ErrorResponse("Referencia no encontrada")
+                    )
+                    ConfirmacionContrarreferencia.SinContrarreferencia -> call.respond(
+                        HttpStatusCode.NotFound,
+                        ErrorResponse("La referencia todavía no tiene contrarreferencia")
                     )
                 }
             }

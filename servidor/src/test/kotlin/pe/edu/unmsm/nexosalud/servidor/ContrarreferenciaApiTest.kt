@@ -122,4 +122,76 @@ class ContrarreferenciaApiTest {
         assertTrue(repetida.bodyAsText().contains("activa"))
         assertEquals(HttpStatusCode.Created, otraEspecialidad.status)
     }
+
+    private suspend fun ApplicationTestBuilder.pendientes(token: String) =
+        Json.parseToJsonElement(
+            client.get("/api/contrarreferencias") { bearerAuth(token) }.bodyAsText()
+        ).jsonArray
+
+    private suspend fun ApplicationTestBuilder.confirmar(idOrigen: Int, token: String) =
+        client.post("/api/contrarreferencias/confirmar") {
+            contentType(ContentType.Application.Json)
+            bearerAuth(token)
+            setBody("""{"idReferenciaOrigen":$idOrigen}""")
+        }
+
+    @Test
+    fun elCmiDescargaLasContrarreferenciasPendientesDeSusReferencias() = probarApi {
+        val id = recibida("PAC-0510")
+        contrarreferir(id, tokenDe("admin.hospital"))
+
+        val lista = pendientes(tokenDe("admin.cmi"))
+
+        assertEquals(1, lista.size)
+        assertEquals(1, lista[0].jsonObject["idReferenciaOrigen"]!!.jsonPrimitive.int)
+        assertEquals("PAC-0510", lista[0].jsonObject["codigoPaciente"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun confirmarCierraLaReferenciaYYaNoQuedaPendiente() = probarApi {
+        val id = recibida("PAC-0511")
+        val tokenHospital = tokenDe("admin.hospital")
+        contrarreferir(id, tokenHospital)
+        val tokenCmi = tokenDe("admin.cmi")
+
+        assertEquals(HttpStatusCode.OK, confirmar(1, tokenCmi).status)
+        // Confirmar de nuevo no es un error: el resultado es el mismo
+        assertEquals(HttpStatusCode.OK, confirmar(1, tokenCmi).status)
+
+        assertTrue(pendientes(tokenCmi).isEmpty())
+        val estado = Json.parseToJsonElement(
+            client.get("/api/referencias/$id") { bearerAuth(tokenHospital) }.bodyAsText()
+        ).jsonObject["referencia"]!!.jsonObject["estado"]!!.jsonPrimitive.content
+        assertEquals("CERRADA", estado)
+    }
+
+    @Test
+    fun confirmarSinContrarreferenciaDevuelve404() = probarApi {
+        recibida("PAC-0512")
+
+        assertEquals(HttpStatusCode.NotFound, confirmar(1, tokenDe("admin.cmi")).status)
+        assertEquals(HttpStatusCode.NotFound, confirmar(99, tokenDe("admin.cmi")).status)
+    }
+
+    @Test
+    fun elHospitalNoDescargaNiConfirma() = probarApi {
+        val token = tokenDe("admin.hospital")
+
+        assertEquals(
+            HttpStatusCode.Forbidden,
+            client.get("/api/contrarreferencias") { bearerAuth(token) }.status
+        )
+        assertEquals(HttpStatusCode.Forbidden, confirmar(1, token).status)
+    }
+
+    @Test
+    fun trasCerrarseSePuedeVolverAReferirALaMismaEspecialidad() = probarApi {
+        val id = recibida("PAC-0513")
+        contrarreferir(id, tokenDe("admin.hospital"))
+        confirmar(1, tokenDe("admin.cmi"))
+
+        val nueva = enviar(solicitudJson(id = 2, codigo = "PAC-0513"))
+
+        assertEquals(HttpStatusCode.Created, nueva.status)
+    }
 }

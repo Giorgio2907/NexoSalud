@@ -55,6 +55,7 @@ import pe.edu.unmsm.nexosalud.ui.screens.autorizacion.NuevaAutorizacionScreen
 import pe.edu.unmsm.nexosalud.ui.screens.recibidas.DetalleRecibidaScreen
 import pe.edu.unmsm.nexosalud.ui.screens.recibidas.RecibidasScreen
 import pe.edu.unmsm.nexosalud.model.AuditoriaViewModel
+import pe.edu.unmsm.nexosalud.model.ContrarreferenciaViewModel
 import pe.edu.unmsm.nexosalud.ui.screens.auditoria.AuditoriaScreen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +68,7 @@ fun AppNavigation(
     autorizacionViewModel: AutorizacionViewModel,
     recibidasViewModel: RecibidasViewModel,
     auditoriaViewModel: AuditoriaViewModel,
+    contrarreferenciaViewModel: ContrarreferenciaViewModel,
     estadoServidor: EstadoSesionServidor,
     onCerrarSesion: () -> Unit
 ) {
@@ -186,6 +188,7 @@ fun AppNavigation(
                         resumenViewModel = resumenViewModel,
                         referenciaViewModel = referenciaViewModel,
                         autorizacionViewModel = autorizacionViewModel,
+                        contrarreferenciaViewModel = contrarreferenciaViewModel,
                         onNuevoResumen = {
                             resumenViewModel.reiniciar()
                             navController.navigate(Routes.NuevoResumen.crearRuta(idPaciente))

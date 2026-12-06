@@ -346,4 +346,23 @@ class KtorServidorApiTest {
         assertTrue(resultado is Resultado.Exito)
         assertEquals("http://10.0.2.2:8080/api/referencias/4/contrarreferencia", url)
     }
+
+    @Test
+    fun confirmarContrarreferenciaEnviaElIdDeLaReferenciaDelCmi() = runBlocking {
+        var url = ""
+        var cuerpo = ""
+        val api = api(HttpStatusCode.OK, """{"mensaje":"Recepción confirmada"}""") {
+            url = it.url.toString()
+            cuerpo = (it.body as TextContent).text
+        }
+
+        val resultado = api.confirmarContrarreferencia(
+            "http://10.0.2.2:8080",
+            pe.edu.unmsm.nexosalud.data.remote.ConfirmacionContrarreferenciaRequest(5)
+        )
+
+        assertTrue(resultado is Resultado.Exito)
+        assertEquals("http://10.0.2.2:8080/api/contrarreferencias/confirmar", url)
+        assertEquals(5, Json.parseToJsonElement(cuerpo).jsonObject["idReferenciaOrigen"]!!.jsonPrimitive.int)
+    }
 }

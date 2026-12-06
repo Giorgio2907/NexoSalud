@@ -1,5 +1,6 @@
 package pe.edu.unmsm.nexosalud.ui.screens.pacientes
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,8 @@ import pe.edu.unmsm.nexosalud.data.repository.Pertinencia
 import pe.edu.unmsm.nexosalud.data.repository.ReferenciaVista
 import pe.edu.unmsm.nexosalud.data.repository.ResumenConAlerta
 import pe.edu.unmsm.nexosalud.model.AutorizacionViewModel
+import pe.edu.unmsm.nexosalud.model.ContrarreferenciaViewModel
+import pe.edu.unmsm.nexosalud.data.local.ContrarreferenciaEntity
 import pe.edu.unmsm.nexosalud.model.PacienteViewModel
 import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
 import pe.edu.unmsm.nexosalud.model.ResumenViewModel
@@ -75,6 +78,7 @@ fun DetallePacienteScreen(
     resumenViewModel: ResumenViewModel,
     referenciaViewModel: ReferenciaViewModel,
     autorizacionViewModel: AutorizacionViewModel,
+    contrarreferenciaViewModel: ContrarreferenciaViewModel,
     onNuevoResumen: () -> Unit,
     onNuevaAutorizacion: () -> Unit,
     onNuevaReferencia: () -> Unit,
@@ -90,6 +94,9 @@ fun DetallePacienteScreen(
 
     val flujoReferencias = remember(idPaciente) { referenciaViewModel.referenciasDe(idPaciente) }
     val referencias by flujoReferencias.collectAsState(initial = emptyList())
+    val contrarreferencias by contrarreferenciaViewModel.porReferencia.collectAsState()
+    val mensajeContra by contrarreferenciaViewModel.mensaje.collectAsState()
+    val ocupadoContra by contrarreferenciaViewModel.ocupado.collectAsState()
 
     val flujoAutorizaciones =
         remember(idPaciente) { autorizacionViewModel.autorizacionesDe(idPaciente) }
@@ -286,6 +293,12 @@ fun DetallePacienteScreen(
                             fondo = esquema.primaryContainer,
                             contenido = esquema.onPrimaryContainer
                         )
+                        Spacer(Modifier.weight(1f))
+                        // RF14: trae las contrarreferencias que el hospital ya registró
+                        TextButton(
+                            onClick = { contrarreferenciaViewModel.sincronizar() },
+                            enabled = !ocupadoContra
+                        ) { Text("Buscar retornos") }
                     }
                 }
 
@@ -335,7 +348,10 @@ fun DetallePacienteScreen(
                             enviando = enviandoId == vista.referencia.id,
                             bloqueado = enviandoId != null,
                             onEnviar = { idPorEnviar = vista.referencia.id },
-                            onVerPaquete = { referenciaViewModel.verPaquete(vista.referencia.id) }
+                            onVerPaquete = { referenciaViewModel.verPaquete(vista.referencia.id) },
+                            contrarreferencia = contrarreferencias[vista.referencia.id],
+                            confirmando = ocupadoContra,
+                            onConfirmar = { contrarreferenciaViewModel.confirmar(vista.referencia.id) }
                         )
                     }
                 }
@@ -396,6 +412,22 @@ fun DetallePacienteScreen(
             },
             dismissButton = {
                 TextButton(onClick = { idPorEnviar = null }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    mensajeContra?.let { mensaje ->
+        AlertDialog(
+            onDismissRequest = contrarreferenciaViewModel::mensajeMostrado,
+            title = { Text("Contrarreferencias") },
+            text = {
+                AvisoUi(
+                    texto = mensaje.texto,
+                    tipo = if (mensaje.esError) TipoAviso.ERROR else TipoAviso.EXITO
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = contrarreferenciaViewModel::mensajeMostrado) { Text("Aceptar") }
             }
         )
     }
@@ -592,7 +624,10 @@ private fun TarjetaReferencia(
     enviando: Boolean,
     bloqueado: Boolean,
     onEnviar: () -> Unit,
-    onVerPaquete: () -> Unit
+    onVerPaquete: () -> Unit,
+    contrarreferencia: ContrarreferenciaEntity?,
+    confirmando: Boolean,
+    onConfirmar: () -> Unit
 ) {
     val esquema = MaterialTheme.colorScheme
     val pendiente = vista.referencia.estado == EstadoReferencia.REGISTRADA
@@ -642,6 +677,28 @@ private fun TarjetaReferencia(
                     }
                 }
                 TextButton(onClick = onVerPaquete) { Text("Ver paquete FHIR") }
+            }
+            contrarreferencia?.let { contra ->
+                HorizontalDivider()
+                Text("Contrarreferencia del hospital", style = MaterialTheme.typography.titleSmall)
+                Text(contra.indicaciones, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Enviada: ${fechaLegible(contra.fechaEnvio)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = esquema.onSurfaceVariant
+                )
+                val confirmada = contra.fechaConfirmacion
+                if (confirmada == null) {
+                    Button(onClick = onConfirmar, enabled = !confirmando) {
+                        Text(if (confirmando) "Confirmando..." else "Confirmar recepción")
+                    }
+                } else {
+                    Text(
+                        "Recepción confirmada: ${fechaLegible(confirmada)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = esquema.primary
+                    )
+                }
             }
         }
     }

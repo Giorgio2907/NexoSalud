@@ -17,6 +17,8 @@ import org.jetbrains.exposed.sql.update
 import pe.edu.unmsm.nexosalud.servidor.database.ContrarreferenciaTabla
 import pe.edu.unmsm.nexosalud.servidor.database.ReferenciaRecibidaTabla
 import pe.edu.unmsm.nexosalud.servidor.modelo.RegistroContrarreferencia
+import pe.edu.unmsm.nexosalud.servidor.modelo.ConfirmacionContrarreferencia
+import pe.edu.unmsm.nexosalud.servidor.modelo.ContrarreferenciaPendienteResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaDetalleResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
@@ -229,4 +231,58 @@ class ReferenciaRepositorio {
                 )
             }
         }
+
+    // RF14: las contrarreferencias de un CMI que todavía no confirma
+    suspend fun pendientesDe(origen: String): List<ContrarreferenciaPendienteResponse> =
+        newSuspendedTransaction(Dispatchers.IO) {
+            ContrarreferenciaTabla.selectAll()
+                .where { ContrarreferenciaTabla.fechaConfirmacion.isNull() }
+                .orderBy(ContrarreferenciaTabla.id to SortOrder.ASC)
+                .mapNotNull { contra ->
+                    val referencia = ReferenciaRecibidaTabla.selectAll()
+                        .where { ReferenciaRecibidaTabla.id eq contra[ContrarreferenciaTabla.idReferenciaRecibida] }
+                        .singleOrNull()
+                    // Cada CMI solo ve las de sus propias referencias
+                    referencia?.takeIf { it[ReferenciaRecibidaTabla.origen] == origen }?.let {
+                        ContrarreferenciaPendienteResponse(
+                            idReferenciaOrigen = it[ReferenciaRecibidaTabla.idReferenciaOrigen],
+                            codigoPaciente = it[ReferenciaRecibidaTabla.codigoPaciente],
+                            especialidad = it[ReferenciaRecibidaTabla.especialidad],
+                            indicaciones = contra[ContrarreferenciaTabla.indicaciones],
+                            fechaEnvio = contra[ContrarreferenciaTabla.fechaEnvio]
+                        )
+                    }
+                }
+        }
+
+    // RF14: el CMI confirma; la referencia queda CERRADA. Confirmar dos veces no cambia nada.
+    suspend fun confirmarContrarreferencia(
+        origen: String,
+        idReferenciaOrigen: Int
+    ): ConfirmacionContrarreferencia = candado.withLock {
+        newSuspendedTransaction(Dispatchers.IO) {
+            val referencia = ReferenciaRecibidaTabla.selectAll()
+                .where {
+                    (ReferenciaRecibidaTabla.origen eq origen) and
+                        (ReferenciaRecibidaTabla.idReferenciaOrigen eq idReferenciaOrigen)
+                }
+                .singleOrNull()
+                ?: return@newSuspendedTransaction ConfirmacionContrarreferencia.SinReferencia
+            val id = referencia[ReferenciaRecibidaTabla.id]
+            val contra = ContrarreferenciaTabla.selectAll()
+                .where { ContrarreferenciaTabla.idReferenciaRecibida eq id }
+                .singleOrNull()
+                ?: return@newSuspendedTransaction ConfirmacionContrarreferencia.SinContrarreferencia
+
+            if (contra[ContrarreferenciaTabla.fechaConfirmacion] == null) {
+                ContrarreferenciaTabla.update({ ContrarreferenciaTabla.id eq contra[ContrarreferenciaTabla.id] }) {
+                    it[ContrarreferenciaTabla.fechaConfirmacion] = ahoraIso()
+                }
+                ReferenciaRecibidaTabla.update({ ReferenciaRecibidaTabla.id eq id }) {
+                    it[ReferenciaRecibidaTabla.estado] = ESTADO_CERRADA
+                }
+            }
+            ConfirmacionContrarreferencia.Confirmada(referencia[ReferenciaRecibidaTabla.codigoPaciente])
+        }
+    }
 }

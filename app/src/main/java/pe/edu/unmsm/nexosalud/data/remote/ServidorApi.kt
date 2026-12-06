@@ -51,6 +51,13 @@ interface ServidorApi {
         idServidor: Int,
         request: ContrarreferenciaRequest
     ): Resultado<ContrarreferenciaResponse>
+
+    suspend fun listarContrarreferencias(direccion: String): Resultado<List<ContrarreferenciaPendienteDto>>
+
+    suspend fun confirmarContrarreferencia(
+        direccion: String,
+        request: ConfirmacionContrarreferenciaRequest
+    ): Resultado<Unit>
 }
 
 class KtorServidorApi(
@@ -139,6 +146,22 @@ class KtorServidorApi(
         } else {
             errorDe(respuesta)
         }
+    }
+
+    override suspend fun listarContrarreferencias(
+        direccion: String
+    ): Resultado<List<ContrarreferenciaPendienteDto>> = obtener(direccion, "/api/contrarreferencias")
+
+    override suspend fun confirmarContrarreferencia(
+        direccion: String,
+        request: ConfirmacionContrarreferenciaRequest
+    ): Resultado<Unit> = conSesion { token ->
+        val respuesta = client.post("${base(direccion)}/api/contrarreferencias/confirmar") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(Unit) else errorDe(respuesta)
     }
 
     // Los filtros nulos no se envían

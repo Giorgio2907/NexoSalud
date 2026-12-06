@@ -24,6 +24,7 @@ import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
 import pe.edu.unmsm.nexosalud.model.RecibidasViewModel
 import pe.edu.unmsm.nexosalud.model.AutorizacionViewModel
 import pe.edu.unmsm.nexosalud.model.AuditoriaViewModel
+import pe.edu.unmsm.nexosalud.model.ContrarreferenciaViewModel
 import pe.edu.unmsm.nexosalud.data.repository.EstadoSesionServidor
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private val recibidasViewModel: RecibidasViewModel by viewModels()
     private val autorizacionViewModel: AutorizacionViewModel by viewModels()
     private val auditoriaViewModel: AuditoriaViewModel by viewModels()
+    private val contrarreferenciaViewModel: ContrarreferenciaViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +60,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(estadoServidor) {
                     if (estadoServidor is EstadoSesionServidor.Activa) {
                         autorizacionViewModel.sincronizarRevocaciones()
+                        // RF14: al abrir sesión con el servidor, se traen los retornos pendientes
+                        contrarreferenciaViewModel.sincronizar(silencioso = true)
                     }
                 }
                 if (actual == null) {
@@ -72,6 +76,7 @@ class MainActivity : ComponentActivity() {
                         autorizacionViewModel = autorizacionViewModel,
                         recibidasViewModel = recibidasViewModel,
                         auditoriaViewModel = auditoriaViewModel,
+                        contrarreferenciaViewModel = contrarreferenciaViewModel,
                         estadoServidor = estadoServidor,
                         onCerrarSesion = {
                             pacienteViewModel.mensajeMostrado()

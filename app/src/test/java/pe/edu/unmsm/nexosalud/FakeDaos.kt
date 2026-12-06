@@ -1,5 +1,7 @@
 package pe.edu.unmsm.nexosalud
 
+import pe.edu.unmsm.nexosalud.data.remote.ConfirmacionContrarreferenciaRequest
+import pe.edu.unmsm.nexosalud.data.remote.ContrarreferenciaPendienteDto
 import pe.edu.unmsm.nexosalud.data.remote.ContrarreferenciaRequest
 import pe.edu.unmsm.nexosalud.data.remote.ContrarreferenciaResponse
 import pe.edu.unmsm.nexosalud.data.remote.AuditoriaDto
@@ -227,6 +229,24 @@ class FakeServidorApi : ServidorApi {
     ): Resultado<ContrarreferenciaResponse> {
         contrarreferencias += Triple(direccion, idServidor, request)
         return respuestaContrarreferencia
+    }
+
+    // Por dirección: así una prueba puede hacer fallar a un solo hospital
+    var pendientesPorDireccion: (String) -> Resultado<List<ContrarreferenciaPendienteDto>> =
+        { Resultado.Exito(emptyList()) }
+    var respuestaConfirmar: Resultado<Unit> = Resultado.Exito(Unit)
+    val confirmaciones = mutableListOf<Pair<String, ConfirmacionContrarreferenciaRequest>>()
+
+    override suspend fun listarContrarreferencias(
+        direccion: String
+    ): Resultado<List<ContrarreferenciaPendienteDto>> = pendientesPorDireccion(direccion)
+
+    override suspend fun confirmarContrarreferencia(
+        direccion: String,
+        request: ConfirmacionContrarreferenciaRequest
+    ): Resultado<Unit> {
+        confirmaciones += direccion to request
+        return respuestaConfirmar
     }
 
     var respuestaAuditoria: Resultado<List<AuditoriaDto>> = Resultado.Exito(emptyList())

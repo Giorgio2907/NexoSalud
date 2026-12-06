@@ -17,3 +17,10 @@ sealed class RegistroContrarreferencia {
     data object NoExiste : RegistroContrarreferencia()
     data object YaRegistrada : RegistroContrarreferencia()
 }
+
+// RF14: resultado de confirmar la recepción en el CMI
+sealed class ConfirmacionContrarreferencia {
+    data class Confirmada(val codigoPaciente: String) : ConfirmacionContrarreferencia()
+    data object SinReferencia : ConfirmacionContrarreferencia()
+    data object SinContrarreferencia : ConfirmacionContrarreferencia()
+}

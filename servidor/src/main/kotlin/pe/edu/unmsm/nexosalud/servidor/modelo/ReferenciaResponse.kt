@@ -50,3 +50,16 @@ data class ContrarreferenciaResponse(
     val fechaEnvio: String,
     val mensaje: String
 )
+
+// RF14: lo que el CMI descarga para confirmar
+@Serializable
+data class ContrarreferenciaPendienteResponse(
+    val idReferenciaOrigen: Int,
+    val codigoPaciente: String,
+    val especialidad: String,
+    val indicaciones: String,
+    val fechaEnvio: String
+)
+
+@Serializable
+data class ConfirmacionContrarreferenciaRequest(val idReferenciaOrigen: Int)
