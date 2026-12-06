@@ -40,13 +40,18 @@ Son solo para desarrollo.
 
 | Proyecto | Cantidad |
 |---|---|
-| App, locales | 162 |
-| App, instrumentadas | 23 |
-| Servidor | 83 |
-| **Total** | **268** |
+| App, locales | 194 |
+| App, instrumentadas | 28 |
+| Servidor | 103 |
+| **Total** | **325** |
 
 Orden de ejecución: primero las locales de la app (generan `contrato/*.json`), luego
-las del servidor (`cd servidor` y `.\gradlew.bat test`). Las instrumentadas necesitan el emulador.
+las del servidor (`cd servidor` y `.\gradlew.bat test`). Las instrumentadas necesitan el emulador
+y van al final: desinstalan la app y se pierden sus datos.
+
+Tras borrar los datos de la app, los ids locales vuelven a 1 y el servidor puede responder 409
+("mismo identificador y datos distintos") o 403 (una autorización con ese id ya fue revocada).
+En desarrollo: detener el servidor, borrar `servidor/data/nexo_servidor.db` y reiniciarlo.
 
 ## Evidencias de seguridad
 
@@ -68,7 +73,7 @@ Variables de entorno (opcionales en desarrollo):
 Las cuentas `admin.cmi` y `admin.hospital` existen también en el servidor.
 Nunca suba un secreto real al repositorio.
 
-## Requerimientos cubiertos (Sprints 2 y 3)
+## Requerimientos cubiertos (Sprints 2 a 4)
 
 | RF | Qué pide | Dónde está |
 |---|---|---|
@@ -81,19 +86,25 @@ Nunca suba un secreto real al repositorio.
 | RF08 | Registrar la autorización (hospital y duración) | `AutorizacionRepository.registrar`, `NuevaAutorizacionScreen`, consentimiento explícito |
 | RF09 | Consultar, revocar y vencer automáticamente | `revocar`, `vencerCaducadas` (al abrir la app y el detalle), aviso al servidor y reintento |
 | RF10 | Validar la autorización antes de enviar o mostrar | App: `ReferenciaRepository.enviar`. Servidor: 403 al recibir y al consultar, sin entregar el paquete |
+| RF11 | Registrar cada acceso: quién, cuándo, paciente y resultado | App: `AuditoriaRepository` (login, envío, pertinencia, autorización, revocación, confirmación). Servidor: `AuditoriaRepositorio` (login, envío, lectura del resumen, revocación, contrarreferencia y accesos fuera del perfil) |
+| RF12 | Consultar y filtrar la auditoría | Pestaña Auditoría con filtros por día, usuario, paciente y resultado. El CMI ve su registro local; el hospital, `GET /api/auditoria` |
+| RF13 | El hospital registra y envía la contrarreferencia | Detalle de la referencia recibida; `POST /api/referencias/{id}/contrarreferencia`; estado CONTRARREFERIDA |
+| RF14 | El CMI confirma la recepción | `ContrarreferenciaRepository`: descarga en paralelo con `supervisorScope` y confirmación con `@Update`; estado CERRADA en ambos lados |
 
 ## Conteo de pruebas
 
 | Proyecto | Clase | Pruebas |
 |---|---|---|
-| App (local) | AutorizacionRepositoryTest | 27 |
-| | ReferenciaRepositoryTest | 29 |
-| | KtorServidorApiTest | 20 |
+| App (local) | ReferenciaRepositoryTest | 34 |
+| | AutorizacionRepositoryTest | 29 |
+| | KtorServidorApiTest | 23 |
 | | ReglasAutorizacionTest | 12 |
 | | ResumenRepositoryTest | 12 |
+| | PacienteRepositoryTest | 11 |
 | | PaqueteFhirTest | 11 |
-| | PacienteRepositoryTest | 10 |
-| | RecibidasRepositoryTest | 7 |
+| | RecibidasRepositoryTest | 11 |
+| | ContrarreferenciaRepositoryTest | 10 |
+| | AuditoriaTest | 8 |
 | | AuthRepositoryTest | 6 |
 | | SesionServidorRepositoryTest | 6 |
 | | HashClaveTest | 5 |
@@ -101,19 +112,24 @@ Nunca suba un secreto real al repositorio.
 | | DatosInicialesTest | 4 |
 | | PertinenciaTest | 4 |
 | | AlmacenTokenTest | 3 |
-| | **Subtotal** | **161** |
-| App (instrumentada) | AppDatabaseTest (21) y MigracionTest (1) | **22** |
+| | **Subtotal** | **194** |
+| App (instrumentada) | AppDatabaseTest (26) y MigracionTest (2) | **28** |
 | Servidor | ReferenciasApiTest | 23 |
 | | AutenticacionApiTest | 15 |
+| | ContrarreferenciaApiTest | 12 |
 | | ReferenciaServicioTest | 12 |
 | | ValidadorPaqueteFhirTest | 7 |
+| | AuditoriaApiTest | 6 |
 | | LimitadorIntentosTest | 5 |
 | | ServicioTokenTest | 5 |
+| | ValidacionApiTest | 5 |
 | | HashClaveTest | 4 |
 | | ReglasAutorizacionTest | 4 |
 | | ListaNegraTokensTest | 2 |
-| | **Subtotal** | **77** |
-| **Total** | | **260** |
+| | TablasSprint4Test | 2 |
+| | FlujoCompletoTest | 1 |
+| | **Subtotal** | **103** |
+| **Total** | | **325** |
 
 ## Matriz de seguridad (estilo OWASP Mobile Top 10)
 
@@ -124,7 +140,7 @@ Nunca suba un secreto real al repositorio.
 | M3 AuthN/AuthZ | Login, roles CMI y HOSPITAL en el servidor, origen tomado del token (anti-IDOR) | 401 sin token; 403 por rol; pruebas `AutenticacionApiTest` |
 | M4 Validación | Validación en la app y en el servidor; consultas parametrizadas | Pruebas del servicio y de la API |
 | M5 Comunicaciones | **Abierto: sin TLS** | — |
-| M6 Privacidad | Código anonimizado y consentimiento explícito | Patient del paquete sin nombre ni DNI |
+| M6 Privacidad | Código anonimizado, consentimiento explícito y registro de cada acceso permitido o denegado (RF11) | Patient del paquete sin nombre ni DNI; pestaña Auditoría; `AuditoriaApiTest` |
 | M8 Configuración | `allowBackup="false"`; HTTP solo en debug | `AndroidManifest.xml` |
 | M9 Almacenamiento | Token fuera del almacenamiento; la base no está cifrada | Database Inspector |
 | M10 Criptografía | PBKDF2, SHA-256 y HMAC-SHA256; sin MD5 | `clave_hash` con formato `pbkdf2:...` |
@@ -146,6 +162,13 @@ Nunca suba un secreto real al repositorio.
 - El aviso de Inicio muestra si hay sesión con el servidor (token vigente), no si el
   servidor responde en ese momento.
 - El consentimiento es una declaración del personal: no se captura firma del paciente.
-- Las denegaciones todavía no se registran (auditoría, RF11, Sprint 4).
-- Falta la contrarreferencia (estados CONTRARREFERIDA y CERRADA) y el panel.
+- Falta el panel comparativo (RF15) y la carga de datos reales anonimizados (RF17): Sprint 5.
+- Los ids de referencias y autorizaciones son los de la base local del CMI. Si esa base se
+  borra, chocan con los que ya tiene el servidor. La solución definitiva es identificarlos con un UUID.
+- Para registrar la contrarreferencia, el hospital abre el detalle, y eso exige una autorización
+  vigente: si el CMI revoca antes, el hospital ya no puede contrarreferir desde la app.
+- La auditoría de la app y la del servidor son registros separados: el CMI ve el suyo y el
+  hospital el del servidor. Tampoco se registran los fallos de conexión, solo las decisiones de acceso.
+- La duplicidad de referencias se controla por paciente, hospital y especialidad mientras la
+  referencia no esté CERRADA, en la app y en el servidor.
 - Se usa HTTP sin cifrar, solo en compilaciones debug.
