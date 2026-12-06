@@ -165,7 +165,7 @@ private fun EstadoServidorAviso(estado: EstadoSesionServidor) {
                 val hora = Instant.ofEpochSecond(estado.hastaEpoch)
                     .atZone(ZoneId.systemDefault())
                     .format(DateTimeFormatter.ofPattern("HH:mm"))
-                "Sesión con el servidor activa hasta las $hora" to TipoAviso.EXITO
+                "Sesión iniciada con el servidor hasta las $hora" to TipoAviso.EXITO
             } else {
                 "La sesión con el servidor venció: cierre sesión y vuelva a ingresar" to TipoAviso.ERROR
             }
