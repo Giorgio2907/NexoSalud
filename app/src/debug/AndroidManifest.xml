@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solo en debug: permite HTTP sin cifrar para el servidor de la red local -->
+<!-- Solo en debug: permite HTTP sin cifrar para el servidor de la red local.
+     Como hay un network_security_config, Android decide con
+     src/debug/res/xml/network_security_config.xml; este atributo queda como referencia. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:usesCleartextTraffic="true" />
 </manifest>

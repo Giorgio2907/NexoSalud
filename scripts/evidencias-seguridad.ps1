@@ -1,11 +1,25 @@
-$base = "http://localhost:8080"
+# Uso:
+#   Local: .\scripts\evidencias-seguridad.ps1
+#   Nube:  .\scripts\evidencias-seguridad.ps1 -base "https://<servicio>.onrender.com" -claveDemo "<NEXO_CLAVE_DEMO>"
+# La clave de la nube no se escribe en el repositorio: se pasa al ejecutar.
+param(
+    [string]$base = "http://localhost:8080",
+    [string]$claveDemo = "Nexo2026!"
+)
 
 function Codigo([scriptblock]$bloque) {
     try { & $bloque | Out-Null; return "200" }
     catch { return [string][int]$_.Exception.Response.StatusCode }
 }
 
-function Login($usuario, $clave = "Nexo2026!") {
+Write-Host "--- M5: comunicación con $base ---"
+if ($base.StartsWith("https://")) {
+    "Petición a /salud por HTTPS (esperado 200)          -> " + (Codigo { Invoke-RestMethod "$base/salud" })
+} else {
+    "Aviso: $base no usa HTTPS. Solo se acepta en desarrollo local."
+}
+
+function Login($usuario, $clave = $claveDemo) {
     Invoke-RestMethod -Uri "$base/api/auth/login" -Method Post -ContentType "application/json" `
         -Body (@{ usuario = $usuario; clave = $clave } | ConvertTo-Json)
 }

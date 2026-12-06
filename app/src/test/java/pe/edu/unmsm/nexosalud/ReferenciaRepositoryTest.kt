@@ -335,6 +335,27 @@ class ReferenciaRepositoryTest {
     }
 
     @Test
+    fun rechazaHttpEnReleaseYLoAceptaEnDebug() {
+        // M5: en release solo HTTPS
+        val error = try {
+            ReferenciaRepository.normalizarDireccion("http://10.0.2.2:8080", permitirHttp = false)
+            null
+        } catch (e: IllegalArgumentException) {
+            e.message
+        }
+        assertEquals(ReferenciaRepository.SOLO_HTTPS, error)
+        assertEquals(
+            "https://nexo-salud.onrender.com",
+            ReferenciaRepository.normalizarDireccion(" https://nexo-salud.onrender.com/ ", permitirHttp = false)
+        )
+        // En debug se mantiene HTTP para el servidor local
+        assertEquals(
+            "http://10.0.2.2:8080",
+            ReferenciaRepository.normalizarDireccion("http://10.0.2.2:8080/", permitirHttp = true)
+        )
+    }
+
+    @Test
     fun probarLaConexionUsaLaDireccionNormalizada() = runBlocking {
         auth.iniciarSesion("admin.cmi", "Clave123!")
         repository.probarConexion("http://192.168.1.10:8080/")

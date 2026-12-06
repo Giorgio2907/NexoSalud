@@ -36,6 +36,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // M5: BuildConfig.DEBUG decide si se acepta una dirección http://
+        buildConfig = true
     }
     sourceSets {
         // Los esquemas exportados (schemas/*.json) se usan en la prueba de migración

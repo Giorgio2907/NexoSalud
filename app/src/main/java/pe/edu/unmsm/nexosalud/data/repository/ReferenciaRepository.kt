@@ -1,6 +1,7 @@
 package pe.edu.unmsm.nexosalud.data.repository
 
 import android.util.Log
+import pe.edu.unmsm.nexosalud.BuildConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -255,17 +256,21 @@ class ReferenciaRepository @Inject constructor(
         return sesion
     }
 
-    private fun normalizarDireccion(direccion: String): String {
-        val limpia = direccion.trim().trimEnd('/')
-        require(
-            (limpia.startsWith("http://") || limpia.startsWith("https://")) &&
-                limpia.length in 9..200
-        ) { "La dirección debe comenzar con http:// o https://" }
-        return limpia
-    }
-
     companion object {
         const val SIN_AUTORIZACION =
             "El paciente no tiene una autorización vigente para este hospital"
+        const val SOLO_HTTPS = "Use una dirección https://"
+
+        // M5: en release solo HTTPS; en debug también HTTP, para el servidor local.
+        // El indicador llega como parámetro para probarlo sin depender de BuildConfig.
+        fun normalizarDireccion(direccion: String, permitirHttp: Boolean = BuildConfig.DEBUG): String {
+            val limpia = direccion.trim().trimEnd('/')
+            require(
+                (limpia.startsWith("http://") || limpia.startsWith("https://")) &&
+                    limpia.length in 9..200
+            ) { "La dirección debe comenzar con http:// o https://" }
+            require(permitirHttp || limpia.startsWith("https://")) { SOLO_HTTPS }
+            return limpia
+        }
     }
 }

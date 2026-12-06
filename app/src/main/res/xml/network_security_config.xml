@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RNF10 y M5: fuera de debug solo se aceptan conexiones cifradas (HTTPS) con
+     certificados de autoridades reconocidas por el sistema. Sin certificate pinning:
+     la plataforma renueva el certificado sola y fijarlo rompería la app en cada renovación. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

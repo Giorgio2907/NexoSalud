@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo en debug: reemplaza al de main y permite HTTP para el servidor de la red local
+     (emulador 10.0.2.2 o la IP de la laptop). Con un network_security_config presente,
+     Android ignora usesCleartextTraffic, por eso hace falta este archivo. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
