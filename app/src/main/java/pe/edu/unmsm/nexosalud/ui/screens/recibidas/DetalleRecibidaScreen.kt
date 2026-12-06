@@ -15,7 +15,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,7 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import pe.edu.unmsm.nexosalud.data.local.EstadoReferencia
 import pe.edu.unmsm.nexosalud.data.local.TipoItem
+import pe.edu.unmsm.nexosalud.data.remote.ReferenciaResponse
+import pe.edu.unmsm.nexosalud.model.EstadoContrarreferencia
 import pe.edu.unmsm.nexosalud.data.repository.DetalleRecibido
 import pe.edu.unmsm.nexosalud.model.Carga
 import pe.edu.unmsm.nexosalud.model.RecibidasViewModel
@@ -41,8 +46,12 @@ fun DetalleRecibidaScreen(
     onVolver: () -> Unit
 ) {
     val estado by viewModel.detalle.collectAsState()
+    val contra by viewModel.contrarreferencia.collectAsState()
 
-    LaunchedEffect(idServidor) { viewModel.abrir(idServidor) }
+    LaunchedEffect(idServidor) {
+        viewModel.reiniciarContrarreferencia()
+        viewModel.abrir(idServidor)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -96,6 +105,14 @@ fun DetalleRecibidaScreen(
                     )
                 }
                 item { ResumenClinico(datos) }
+                item {
+                    SeccionContrarreferencia(
+                        referencia = datos.referencia,
+                        estado = contra,
+                        onCambiar = viewModel::cambiarIndicaciones,
+                        onEnviar = { viewModel.enviarContrarreferencia(idServidor) }
+                    )
+                }
             }
         }
 
@@ -209,5 +226,66 @@ private fun Fila(tipo: String, texto: String) {
     ) {
         EtiquetaTipoItem(tipo)
         Text(texto, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    }
+}
+
+// RF13: el hospital registra lo que devuelve al CMI; una vez enviada, solo se muestra
+@Composable
+private fun SeccionContrarreferencia(
+    referencia: ReferenciaResponse,
+    estado: EstadoContrarreferencia,
+    onCambiar: (String) -> Unit,
+    onEnviar: () -> Unit
+) {
+    val esquema = MaterialTheme.colorScheme
+    val enviada = referencia.contrarreferenciaIndicaciones
+    if (enviada == null && referencia.estado != EstadoReferencia.RECIBIDA) return
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = esquema.surface),
+        border = BorderStroke(1.dp, esquema.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Contrarreferencia", style = MaterialTheme.typography.titleMedium)
+            estado.exito?.let { AvisoUi(texto = it, tipo = TipoAviso.EXITO) }
+            if (enviada != null) {
+                Text(enviada, style = MaterialTheme.typography.bodyMedium)
+                referencia.contrarreferenciaFecha?.let {
+                    Text(
+                        "Enviada: ${fechaLegible(it)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = esquema.onSurfaceVariant
+                    )
+                }
+            } else {
+                Text(
+                    "Indique al CMI el resultado de la atención y las indicaciones de seguimiento",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = esquema.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = estado.texto,
+                    onValueChange = onCambiar,
+                    label = { Text("Indicaciones") },
+                    minLines = 3,
+                    supportingText = { Text("${estado.texto.trim().length}/1000 (mínimo 10)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                estado.error?.let { AvisoUi(texto = it, tipo = TipoAviso.ERROR) }
+                Button(
+                    onClick = onEnviar,
+                    enabled = !estado.enviando && estado.texto.trim().length >= 10,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text(if (estado.enviando) "Enviando..." else "Enviar contrarreferencia al CMI")
+                }
+            }
+        }
     }
 }

@@ -15,7 +15,10 @@ data class ReferenciaResponse(
     val fechaRecepcion: String,
     val autorizacionId: Int,
     val autorizacionHasta: String,
-    val autorizacionEstado: String
+    val autorizacionEstado: String,
+    // RF13: la contrarreferencia, si el hospital ya la registró
+    val contrarreferenciaIndicaciones: String? = null,
+    val contrarreferenciaFecha: String? = null
 )
 
 @Serializable
@@ -36,3 +39,14 @@ data class ErrorResponse(val mensaje: String)
 
 @Serializable
 data class RevocacionResponse(val afectadas: Int, val mensaje: String)
+
+@Serializable
+data class ContrarreferenciaRequest(val indicaciones: String)
+
+@Serializable
+data class ContrarreferenciaResponse(
+    val idContrarreferencia: Int,
+    val idServidor: Int,
+    val fechaEnvio: String,
+    val mensaje: String
+)

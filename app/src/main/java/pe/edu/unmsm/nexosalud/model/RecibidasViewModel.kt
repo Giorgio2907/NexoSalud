@@ -16,6 +16,14 @@ import pe.edu.unmsm.nexosalud.data.repository.DetalleRecibido
 import pe.edu.unmsm.nexosalud.data.repository.RecibidasRepository
 import javax.inject.Inject
 
+// El formulario de la contrarreferencia en el detalle
+data class EstadoContrarreferencia(
+    val texto: String = "",
+    val enviando: Boolean = false,
+    val error: String? = null,
+    val exito: String? = null
+)
+
 @HiltViewModel
 class RecibidasViewModel @Inject constructor(
     private val repository: RecibidasRepository
@@ -26,6 +34,9 @@ class RecibidasViewModel @Inject constructor(
 
     private val _detalle = MutableStateFlow<Carga<DetalleRecibido>>(Carga.Cargando)
     val detalle: StateFlow<Carga<DetalleRecibido>> = _detalle.asStateFlow()
+
+    private val _contra = MutableStateFlow(EstadoContrarreferencia())
+    val contrarreferencia: StateFlow<EstadoContrarreferencia> = _contra.asStateFlow()
 
     private var trabajoLista: Job? = null
     private var trabajoDetalle: Job? = null
@@ -46,8 +57,41 @@ class RecibidasViewModel @Inject constructor(
         }
     }
 
+    fun cambiarIndicaciones(valor: String) {
+        _contra.value = _contra.value.copy(texto = valor.take(1000), error = null, exito = null)
+    }
+
+    fun enviarContrarreferencia(idServidor: Int) {
+        if (_contra.value.enviando) return
+        viewModelScope.launch {
+            _contra.value = _contra.value.copy(enviando = true, error = null, exito = null)
+            _contra.value = try {
+                when (val r = repository.enviarContrarreferencia(idServidor, _contra.value.texto)) {
+                    is Resultado.Exito -> {
+                        abrir(idServidor)   // se vuelve a leer para mostrar el nuevo estado
+                        EstadoContrarreferencia(exito = r.datos.mensaje)
+                    }
+                    is Resultado.Error -> _contra.value.copy(enviando = false, error = r.mensaje)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                _contra.value.copy(enviando = false, error = e.message)
+            } catch (e: Exception) {
+                Log.e("RECIBIDAS", "Error al enviar la contrarreferencia", e)
+                _contra.value.copy(enviando = false, error = "No se pudo enviar la contrarreferencia")
+            }
+        }
+    }
+
+    // Al abrir otra referencia, el formulario empieza vacío
+    fun reiniciarContrarreferencia() {
+        _contra.value = EstadoContrarreferencia()
+    }
+
     // Al cerrar sesión no debe quedar nada del usuario anterior
     fun limpiar() {
+        _contra.value = EstadoContrarreferencia()
         trabajoLista?.cancel()
         trabajoDetalle?.cancel()
         _lista.value = Carga.Cargando

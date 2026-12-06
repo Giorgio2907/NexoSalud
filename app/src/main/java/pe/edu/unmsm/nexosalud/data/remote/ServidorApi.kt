@@ -45,6 +45,12 @@ interface ServidorApi {
         paciente: String?,
         resultado: String?
     ): Resultado<List<AuditoriaDto>>
+
+    suspend fun enviarContrarreferencia(
+        direccion: String,
+        idServidor: Int,
+        request: ContrarreferenciaRequest
+    ): Resultado<ContrarreferenciaResponse>
 }
 
 class KtorServidorApi(
@@ -116,6 +122,23 @@ class KtorServidorApi(
         }
         if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(respuesta.body<RevocacionResponse>())
         else errorDe(respuesta)
+    }
+
+    override suspend fun enviarContrarreferencia(
+        direccion: String,
+        idServidor: Int,
+        request: ContrarreferenciaRequest
+    ): Resultado<ContrarreferenciaResponse> = conSesion { token ->
+        val respuesta = client.post("${base(direccion)}/api/referencias/$idServidor/contrarreferencia") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        if (respuesta.status == HttpStatusCode.Created) {
+            Resultado.Exito(respuesta.body<ContrarreferenciaResponse>())
+        } else {
+            errorDe(respuesta)
+        }
     }
 
     // Los filtros nulos no se envían

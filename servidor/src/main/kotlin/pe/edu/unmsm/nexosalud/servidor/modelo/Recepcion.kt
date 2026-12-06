@@ -5,4 +5,15 @@ sealed class Recepcion {
     data class Repetida(val idServidor: Int) : Recepcion()
     data object Conflicto : Recepcion()
     data object SinAutorizacion : Recepcion()
+
+    // Ya hay una referencia activa del mismo origen, paciente y especialidad
+    data object Duplicada : Recepcion()
+}
+
+// RF13: resultado de registrar la contrarreferencia de una referencia recibida
+sealed class RegistroContrarreferencia {
+    data class Registrada(val id: Int, val codigoPaciente: String, val fechaEnvio: String) :
+        RegistroContrarreferencia()
+    data object NoExiste : RegistroContrarreferencia()
+    data object YaRegistrada : RegistroContrarreferencia()
 }

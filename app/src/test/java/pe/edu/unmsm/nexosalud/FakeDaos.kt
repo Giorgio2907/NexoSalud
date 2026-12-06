@@ -1,5 +1,7 @@
 package pe.edu.unmsm.nexosalud
 
+import pe.edu.unmsm.nexosalud.data.remote.ContrarreferenciaRequest
+import pe.edu.unmsm.nexosalud.data.remote.ContrarreferenciaResponse
 import pe.edu.unmsm.nexosalud.data.remote.AuditoriaDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -212,6 +214,19 @@ class FakeServidorApi : ServidorApi {
     ): Resultado<ReferenciaDetalleResponse> {
         obtenidas += direccion to id
         return respuestaObtener
+    }
+
+    var respuestaContrarreferencia: Resultado<ContrarreferenciaResponse> =
+        Resultado.Exito(ContrarreferenciaResponse(1, 3, "2026-12-05T12:00:00", "Contrarreferencia enviada al CMI"))
+    val contrarreferencias = mutableListOf<Triple<String, Int, ContrarreferenciaRequest>>()
+
+    override suspend fun enviarContrarreferencia(
+        direccion: String,
+        idServidor: Int,
+        request: ContrarreferenciaRequest
+    ): Resultado<ContrarreferenciaResponse> {
+        contrarreferencias += Triple(direccion, idServidor, request)
+        return respuestaContrarreferencia
     }
 
     var respuestaAuditoria: Resultado<List<AuditoriaDto>> = Resultado.Exito(emptyList())

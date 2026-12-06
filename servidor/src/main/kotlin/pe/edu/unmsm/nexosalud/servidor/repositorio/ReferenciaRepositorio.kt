@@ -8,12 +8,15 @@ import kotlinx.serialization.json.jsonObject
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.experimental.newSuspendedTransaction
 import org.jetbrains.exposed.sql.update
+import pe.edu.unmsm.nexosalud.servidor.database.ContrarreferenciaTabla
 import pe.edu.unmsm.nexosalud.servidor.database.ReferenciaRecibidaTabla
+import pe.edu.unmsm.nexosalud.servidor.modelo.RegistroContrarreferencia
 import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaDetalleResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
@@ -71,6 +74,9 @@ class ReferenciaRepositorio {
                         Recepcion.Conflicto
                     }
                 }
+
+                // El servidor no confía en que la app filtró los duplicados
+                hayOtraActiva(datos) -> Recepcion.Duplicada
 
                 else -> {
                     val nuevo = ReferenciaRecibidaTabla.insert {
@@ -150,13 +156,35 @@ class ReferenciaRepositorio {
             this[ReferenciaRecibidaTabla.autorizacionFin],
             ahora
         )
-    )
+    ).let { respuesta ->
+        val contra = ContrarreferenciaTabla.selectAll()
+            .where { ContrarreferenciaTabla.idReferenciaRecibida eq respuesta.id }
+            .singleOrNull()
+        respuesta.copy(
+            contrarreferenciaIndicaciones = contra?.get(ContrarreferenciaTabla.indicaciones),
+            contrarreferenciaFecha = contra?.get(ContrarreferenciaTabla.fechaEnvio)
+        )
+    }
+
+    // Otra referencia del mismo origen, paciente y especialidad que todavía no se cerró
+    private fun hayOtraActiva(datos: ReferenciaRequest): Boolean =
+        ReferenciaRecibidaTabla.selectAll()
+            .where {
+                (ReferenciaRecibidaTabla.origen eq datos.origen) and
+                    (ReferenciaRecibidaTabla.codigoPaciente eq datos.codigoPaciente) and
+                    (ReferenciaRecibidaTabla.especialidad eq datos.especialidad) and
+                    (ReferenciaRecibidaTabla.estado neq ESTADO_CERRADA)
+            }
+            .limit(1)
+            .any()
 
     private fun ahoraIso(): String =
         LocalDateTime.now().withNano(0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
     private companion object {
         const val ESTADO_RECIBIDA = "RECIBIDA"
+        const val ESTADO_CONTRARREFERIDA = "CONTRARREFERIDA"
+        const val ESTADO_CERRADA = "CERRADA"
         val candado = Mutex()
     }
 
@@ -167,5 +195,38 @@ class ReferenciaRepositorio {
                 .where { ReferenciaRecibidaTabla.id eq id }
                 .singleOrNull()
                 ?.get(ReferenciaRecibidaTabla.codigoPaciente)
+        }
+
+    // RF13: una sola contrarreferencia por referencia; la referencia pasa a CONTRARREFERIDA
+    suspend fun registrarContrarreferencia(id: Int, indicaciones: String): RegistroContrarreferencia =
+        candado.withLock {
+            newSuspendedTransaction(Dispatchers.IO) {
+                val fila = ReferenciaRecibidaTabla.selectAll()
+                    .where { ReferenciaRecibidaTabla.id eq id }
+                    .singleOrNull()
+                    ?: return@newSuspendedTransaction RegistroContrarreferencia.NoExiste
+
+                val yaTiene = ContrarreferenciaTabla.selectAll()
+                    .where { ContrarreferenciaTabla.idReferenciaRecibida eq id }
+                    .any()
+                if (yaTiene || fila[ReferenciaRecibidaTabla.estado] != ESTADO_RECIBIDA) {
+                    return@newSuspendedTransaction RegistroContrarreferencia.YaRegistrada
+                }
+
+                val fecha = ahoraIso()
+                val nueva = ContrarreferenciaTabla.insert {
+                    it[ContrarreferenciaTabla.idReferenciaRecibida] = id
+                    it[ContrarreferenciaTabla.indicaciones] = indicaciones
+                    it[ContrarreferenciaTabla.fechaEnvio] = fecha
+                }
+                ReferenciaRecibidaTabla.update({ ReferenciaRecibidaTabla.id eq id }) {
+                    it[ReferenciaRecibidaTabla.estado] = ESTADO_CONTRARREFERIDA
+                }
+                RegistroContrarreferencia.Registrada(
+                    nueva[ContrarreferenciaTabla.id],
+                    fila[ReferenciaRecibidaTabla.codigoPaciente],
+                    fecha
+                )
+            }
         }
 }

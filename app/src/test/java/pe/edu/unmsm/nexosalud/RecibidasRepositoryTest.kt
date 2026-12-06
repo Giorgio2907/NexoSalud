@@ -146,4 +146,47 @@ class RecibidasRepositoryTest {
         val resultado = repository.abrir(99)
         assertEquals(Resultado.Error("Referencia no encontrada"), resultado)
     }
+
+    @Test
+    fun elHospitalEnviaLaContrarreferenciaSinEspaciosALaDireccionDeSuServidor() = runBlocking {
+        auth.iniciarSesion("admin.hospital", "Clave123!")
+
+        val resultado = repository.enviarContrarreferencia(3, "  Control en 30 días por cardiología  ")
+
+        assertTrue(resultado is Resultado.Exito)
+        val (direccion, id, request) = api.contrarreferencias.single()
+        assertEquals("http://10.0.2.2:8080", direccion)
+        assertEquals(3, id)
+        assertEquals("Control en 30 días por cardiología", request.indicaciones)
+    }
+
+    @Test
+    fun indicacionesMuyCortasNoSeEnvian() = runBlocking {
+        auth.iniciarSesion("admin.hospital", "Clave123!")
+
+        val error = errorDe { repository.enviarContrarreferencia(3, "  corto  ") }
+
+        assertEquals("Las indicaciones deben tener entre 10 y 1000 caracteres", error)
+        assertTrue(api.contrarreferencias.isEmpty())
+    }
+
+    @Test
+    fun elCmiNoEnviaContrarreferencias() = runBlocking {
+        auth.iniciarSesion("admin.cmi", "Clave123!")
+
+        val error = errorDe { repository.enviarContrarreferencia(3, "Control en 30 días") }
+
+        assertEquals("Solo el personal del hospital consulta las referencias recibidas", error)
+        assertTrue(api.contrarreferencias.isEmpty())
+    }
+
+    @Test
+    fun siLaReferenciaYaTieneContrarreferenciaSeMuestraElMensajeDelServidor() = runBlocking {
+        auth.iniciarSesion("admin.hospital", "Clave123!")
+        api.respuestaContrarreferencia = Resultado.Error("La referencia ya tiene contrarreferencia")
+
+        val resultado = repository.enviarContrarreferencia(3, "Control en 30 días")
+
+        assertEquals("La referencia ya tiene contrarreferencia", (resultado as Resultado.Error).mensaje)
+    }
 }

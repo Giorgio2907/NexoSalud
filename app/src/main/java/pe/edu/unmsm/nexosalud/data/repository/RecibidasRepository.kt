@@ -3,6 +3,8 @@ package pe.edu.unmsm.nexosalud.data.repository
 import pe.edu.unmsm.nexosalud.data.fhir.LectorPaqueteFhir
 import pe.edu.unmsm.nexosalud.data.fhir.ResumenFhir
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
+import pe.edu.unmsm.nexosalud.data.remote.ContrarreferenciaRequest
+import pe.edu.unmsm.nexosalud.data.remote.ContrarreferenciaResponse
 import pe.edu.unmsm.nexosalud.data.remote.ReferenciaResponse
 import pe.edu.unmsm.nexosalud.data.remote.Resultado
 import pe.edu.unmsm.nexosalud.data.remote.ServidorApi
@@ -37,6 +39,20 @@ class RecibidasRepository @Inject constructor(
                 Resultado.Error("El paquete recibido no se pudo leer")
             }
         }
+
+    // RF13: el hospital devuelve al CMI sus indicaciones; la regla se repite en el servidor
+    suspend fun enviarContrarreferencia(
+        idServidor: Int,
+        indicaciones: String
+    ): Resultado<ContrarreferenciaResponse> {
+        val texto = indicaciones.trim()
+        require(texto.length in 10..1000) {
+            "Las indicaciones deben tener entre 10 y 1000 caracteres"
+        }
+        return api.enviarContrarreferencia(
+            direccionDelServidor(), idServidor, ContrarreferenciaRequest(texto)
+        )
+    }
 
     private suspend fun direccionDelServidor(): String {
         val sesion = auth.sesion.value

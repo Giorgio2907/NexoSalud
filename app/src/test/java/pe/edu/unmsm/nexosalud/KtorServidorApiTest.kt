@@ -328,4 +328,22 @@ class KtorServidorApiTest {
             url
         )
     }
+
+    @Test
+    fun enviarContrarreferenciaUsaLaRutaDeLaReferenciaYAceptaUn201() = runBlocking {
+        var url = ""
+        val api = api(
+            HttpStatusCode.Created,
+            """{"idContrarreferencia":1,"idServidor":4,"fechaEnvio":"2026-12-05T12:00:00",
+               "mensaje":"Contrarreferencia enviada al CMI"}"""
+        ) { url = it.url.toString() }
+
+        val resultado = api.enviarContrarreferencia(
+            "http://10.0.2.2:8080", 4,
+            pe.edu.unmsm.nexosalud.data.remote.ContrarreferenciaRequest("Control en 30 días")
+        )
+
+        assertTrue(resultado is Resultado.Exito)
+        assertEquals("http://10.0.2.2:8080/api/referencias/4/contrarreferencia", url)
+    }
 }

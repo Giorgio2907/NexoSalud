@@ -14,6 +14,9 @@ import pe.edu.unmsm.nexosalud.servidor.modelo.ErrorResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.LoginRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.MensajeResponse
 import pe.edu.unmsm.nexosalud.servidor.modelo.Recepcion
+import pe.edu.unmsm.nexosalud.servidor.modelo.ContrarreferenciaRequest
+import pe.edu.unmsm.nexosalud.servidor.modelo.ContrarreferenciaResponse
+import pe.edu.unmsm.nexosalud.servidor.modelo.RegistroContrarreferencia
 import pe.edu.unmsm.nexosalud.servidor.modelo.ReferenciaRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.RevocacionRequest
 import pe.edu.unmsm.nexosalud.servidor.modelo.RevocacionResponse
@@ -122,6 +125,8 @@ fun Application.configureRouting() {
                             ResultadoAuditoria.DENEGADO to "Autorización no vigente"
                         Recepcion.Conflicto ->
                             ResultadoAuditoria.DENEGADO to "Identificador repetido con datos distintos"
+                        Recepcion.Duplicada ->
+                            ResultadoAuditoria.DENEGADO to "Ya hay una referencia activa igual"
                         else ->
                             ResultadoAuditoria.PERMITIDO to "Referencia ${request.idReferenciaOrigen}"
                     }
@@ -151,6 +156,11 @@ fun Application.configureRouting() {
                         Recepcion.Conflicto -> call.respond(
                             HttpStatusCode.Conflict,
                             ErrorResponse("Ya existe una referencia con ese identificador y datos distintos")
+                        )
+
+                        Recepcion.Duplicada -> call.respond(
+                            HttpStatusCode.Conflict,
+                            ErrorResponse("Ya hay una referencia activa de este paciente a esa especialidad")
                         )
 
                         Recepcion.SinAutorizacion -> call.respond(
@@ -206,6 +216,46 @@ fun Application.configureRouting() {
                     Consulta.Denegada -> call.respond(
                         HttpStatusCode.Forbidden,
                         ErrorResponse("La autorización del paciente no está vigente")
+                    )
+                }
+            }
+
+            // RF13: el hospital registra la contrarreferencia y queda para el CMI
+            post("/api/referencias/{id}/contrarreferencia") {
+                val yo = call.exigirRol(Roles.HOSPITAL) ?: return@post
+                val id = call.parameters["id"]?.toIntOrNull()
+                if (id == null) {
+                    call.respond(HttpStatusCode.BadRequest, ErrorResponse("Identificador inválido"))
+                    return@post
+                }
+                val request = call.recibirOError<ContrarreferenciaRequest>() ?: return@post
+                val indicaciones = request.indicaciones.trim()
+                if (indicaciones.length !in 10..1000) {
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorResponse("Las indicaciones deben tener entre 10 y 1000 caracteres")
+                    )
+                    return@post
+                }
+                when (val r = ReferenciaRepositorio().registrarContrarreferencia(id, indicaciones)) {
+                    is RegistroContrarreferencia.Registrada -> {
+                        auditoria.registrar(
+                            yo.usuario, yo.rol, yo.establecimiento, r.codigoPaciente,
+                            AccionAuditoria.REGISTRO_CONTRARREFERENCIA, ResultadoAuditoria.PERMITIDO,
+                            "Referencia $id"
+                        )
+                        call.respond(
+                            HttpStatusCode.Created,
+                            ContrarreferenciaResponse(r.id, id, r.fechaEnvio, "Contrarreferencia enviada al CMI")
+                        )
+                    }
+                    RegistroContrarreferencia.NoExiste -> call.respond(
+                        HttpStatusCode.NotFound,
+                        ErrorResponse("Referencia no encontrada")
+                    )
+                    RegistroContrarreferencia.YaRegistrada -> call.respond(
+                        HttpStatusCode.Conflict,
+                        ErrorResponse("La referencia ya tiene contrarreferencia")
                     )
                 }
             }

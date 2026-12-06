@@ -45,7 +45,10 @@ data class ReferenciaResponse(
     val fechaRecepcion: String = "",
     val autorizacionId: Int = 0,
     val autorizacionHasta: String = "",
-    val autorizacionEstado: String = ""
+    val autorizacionEstado: String = "",
+    // RF13: la contrarreferencia, si el hospital ya la registró
+    val contrarreferenciaIndicaciones: String? = null,
+    val contrarreferenciaFecha: String? = null
 )
 
 @Serializable
@@ -90,4 +93,16 @@ data class AuditoriaDto(
     val accion: String,
     val resultado: String,
     val detalle: String? = null
+)
+
+// RF13: lo que el hospital devuelve al CMI
+@Serializable
+data class ContrarreferenciaRequest(val indicaciones: String)
+
+@Serializable
+data class ContrarreferenciaResponse(
+    val idContrarreferencia: Int,
+    val idServidor: Int,
+    val fechaEnvio: String,
+    val mensaje: String
 )
