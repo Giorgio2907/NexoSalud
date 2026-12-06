@@ -89,3 +89,9 @@ fun nombreAccionAuditoria(accion: String): String = when (accion) {
     AccionAuditoria.ACCESO_NO_PERMITIDO -> "Acceso fuera de su perfil"
     else -> accion
 }
+
+// RF15: los dos escenarios que compara el panel
+object EscenarioMedicion {
+    const val LINEA_BASE = "LINEA_BASE"
+    const val PILOTO = "PILOTO"
+}

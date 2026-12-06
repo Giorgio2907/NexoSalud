@@ -35,6 +35,8 @@ import pe.edu.unmsm.nexosalud.data.local.RegistroAuditoriaEntity
 import pe.edu.unmsm.nexosalud.data.local.ResultadoAuditoria
 import pe.edu.unmsm.nexosalud.data.local.AccionAuditoria
 import pe.edu.unmsm.nexosalud.data.local.ContrarreferenciaEntity
+import pe.edu.unmsm.nexosalud.data.local.EscenarioMedicion
+import pe.edu.unmsm.nexosalud.data.local.MedicionProcesoEntity
 
 @RunWith(AndroidJUnit4::class)
 class AppDatabaseTest {
@@ -574,5 +576,48 @@ class AppDatabaseTest {
         assertEquals(1, cambiadas)
         assertEquals("2026-12-05T21:00:00", dao.buscarPorReferencia(referencia)!!.fechaConfirmacion)
         assertEquals(1, dao.listar().first().size)
+    }
+
+    private fun medicion(cmi: Int, escenario: String, fecha: String, incompletas: Double?) =
+        MedicionProcesoEntity(
+            idEstablecimiento = cmi, escenario = escenario,
+            pctReferenciasIncompletas = incompletas, pctNoPertinentes = null,
+            contrarreferenciasPor100 = null, pctAccesosAutorizados = null,
+            pctExamenesRepetidos = null, pasosRegistro = null, tiempoRegistroMin = null,
+            fechaRegistro = fecha, fuente = "Prueba"
+        )
+
+    @Test
+    fun ultimaDevuelveElCorteMasRecienteDelEscenario() = runBlocking {
+        val cmi = db.establecimientoDao().insertar(
+            EstablecimientoEntity(nombre = "CMI", tipo = TipoEstablecimiento.CMI)
+        ).toInt()
+        val dao = db.medicionProcesoDao()
+        dao.insertar(medicion(cmi, EscenarioMedicion.LINEA_BASE, "2030-01-01T00:00:00", 99.0))
+        dao.insertar(medicion(cmi, EscenarioMedicion.PILOTO, "2026-12-21T10:00:00", 20.0))
+        dao.insertar(medicion(cmi, EscenarioMedicion.PILOTO, "2026-12-28T10:00:00", 10.0))
+
+        val ultimo = dao.ultima(EscenarioMedicion.PILOTO, cmi).first()
+
+        // El más reciente del PILOTO, aunque la LINEA_BASE tenga una fecha posterior
+        assertEquals(10.0, ultimo!!.pctReferenciasIncompletas!!, 0.0)
+        assertEquals(EscenarioMedicion.PILOTO, ultimo.escenario)
+        assertEquals(2, dao.contar(EscenarioMedicion.PILOTO))
+        assertNull(dao.ultima(EscenarioMedicion.PILOTO, cmi + 1).first())
+    }
+
+    @Test
+    fun unValorSinDatoSeGuardaComoNulo() = runBlocking {
+        val cmi = db.establecimientoDao().insertar(
+            EstablecimientoEntity(nombre = "CMI", tipo = TipoEstablecimiento.CMI)
+        ).toInt()
+        val dao = db.medicionProcesoDao()
+        dao.insertar(medicion(cmi, EscenarioMedicion.LINEA_BASE, "2019-10-31T00:00:00", null))
+
+        val guardada = dao.ultima(EscenarioMedicion.LINEA_BASE, cmi).first()!!
+
+        // Nulo, no cero: "sin dato" no es "medimos y no hubo ninguno"
+        assertNull(guardada.pctReferenciasIncompletas)
+        assertNull(guardada.pasosRegistro)
     }
 }

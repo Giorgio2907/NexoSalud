@@ -10,6 +10,7 @@ import dagger.hilt.components.SingletonComponent
 import pe.edu.unmsm.nexosalud.data.local.AppDatabase
 import pe.edu.unmsm.nexosalud.data.local.AutorizacionDao
 import pe.edu.unmsm.nexosalud.data.local.ContrarreferenciaDao
+import pe.edu.unmsm.nexosalud.data.local.MedicionProcesoDao
 import pe.edu.unmsm.nexosalud.data.local.RegistroAuditoriaDao
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Dao
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
@@ -56,4 +57,7 @@ object DatabaseModule {
 
     @Provides
     fun provideContrarreferenciaDao(db: AppDatabase): ContrarreferenciaDao = db.contrarreferenciaDao()
+
+    @Provides
+    fun provideMedicionProcesoDao(db: AppDatabase): MedicionProcesoDao = db.medicionProcesoDao()
 }

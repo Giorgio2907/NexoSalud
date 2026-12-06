@@ -65,6 +65,7 @@ class MigracionTest {
     private companion object {
         const val NOMBRE = "migracion-test"
         const val NOMBRE_4 = "migracion-test-4"
+        const val NOMBRE_5 = "migracion-test-5"
     }
 
     @Test
@@ -107,6 +108,41 @@ class MigracionTest {
         db.query("SELECT COUNT(*) FROM contrarreferencia").use {
             it.moveToFirst()
             assertEquals(0, it.getInt(0))
+        }
+    }
+
+    @Test
+    fun laMigracionDeLaVersion4ALa5ConservaLosDatosYCreaMedicionProceso() {
+        helper.createDatabase(NOMBRE_5, 4).apply {
+            execSQL(
+                "INSERT INTO establecimiento (id_establecimiento, nombre, tipo, url_api) " +
+                    "VALUES (1, 'CMI El Progreso', 'CMI', '')"
+            )
+            execSQL(
+                "INSERT INTO paciente (id_paciente, codigo_anonimizado, fecha_registro) " +
+                    "VALUES (1, 'PAC-0001', '2026-12-21T08:00:00')"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(NOMBRE_5, 5, true)
+
+        db.query("SELECT COUNT(*) FROM paciente").use {
+            it.moveToFirst()
+            assertEquals(1, it.getInt(0))
+        }
+        // Una fila con "sin dato" en los indicadores que no se conocen
+        db.execSQL(
+            "INSERT INTO medicion_proceso (id_establecimiento, escenario, " +
+                "pct_referencias_incompletas, pct_no_pertinentes, contrarreferencias_por_100, " +
+                "pct_accesos_autorizados, pct_examenes_repetidos, pasos_registro, " +
+                "tiempo_registro_min, fecha_registro, fuente) " +
+                "VALUES (1, 'LINEA_BASE', 16.9, 8.4, 0.06, NULL, NULL, NULL, NULL, " +
+                "'2019-10-31T00:00:00', 'Informe')"
+        )
+        db.query("SELECT COUNT(*) FROM medicion_proceso WHERE pct_examenes_repetidos IS NULL").use {
+            it.moveToFirst()
+            assertEquals(1, it.getInt(0))
         }
     }
 }

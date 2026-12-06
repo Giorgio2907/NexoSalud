@@ -1,11 +1,28 @@
 package pe.edu.unmsm.nexosalud.data.seed
 
 import pe.edu.unmsm.nexosalud.data.local.DiagnosticoCie10Entity
+import pe.edu.unmsm.nexosalud.data.local.EscenarioMedicion
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoEntity
+import pe.edu.unmsm.nexosalud.data.local.MedicionProcesoEntity
 import pe.edu.unmsm.nexosalud.data.local.PacienteEntity
 import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 
 object DatosIniciales {
+
+    // RF15: línea base del CMI El Progreso, tomada del informe. Nulo = sin dato.
+    fun lineaBase(idCmi: Int) = MedicionProcesoEntity(
+        idEstablecimiento = idCmi,
+        escenario = EscenarioMedicion.LINEA_BASE,
+        pctReferenciasIncompletas = 16.9,
+        pctNoPertinentes = 8.4,
+        contrarreferenciasPor100 = 0.06,
+        pctAccesosAutorizados = null,
+        pctExamenesRepetidos = null,
+        pasosRegistro = null,
+        tiempoRegistroMin = null,
+        fechaRegistro = "2019-10-31T00:00:00",
+        fuente = "Llanos Zavalaga et al. (2021); no pertinentes: Lescano-Osorio et al. (2023), referencial"
+    )
 
     val establecimientos = listOf(
         EstablecimientoEntity(

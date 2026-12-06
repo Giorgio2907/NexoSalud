@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pe.edu.unmsm.nexosalud.data.auth.HashClave
 import pe.edu.unmsm.nexosalud.data.local.AppDatabase
+import pe.edu.unmsm.nexosalud.data.local.EscenarioMedicion
+import pe.edu.unmsm.nexosalud.data.local.TipoEstablecimiento
 import pe.edu.unmsm.nexosalud.data.local.UsuarioEntity
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,6 +29,14 @@ class Sembrador @Inject constructor(private val db: AppDatabase) {
             val establecimientoDao = db.establecimientoDao()
             if (establecimientoDao.contar() == 0) {
                 DatosIniciales.establecimientos.forEach { establecimientoDao.insertar(it) }
+            }
+
+            // RF15: la línea base existe antes de calcular nada
+            val medicionDao = db.medicionProcesoDao()
+            if (medicionDao.contar(EscenarioMedicion.LINEA_BASE) == 0) {
+                establecimientoDao.buscarPorTipo(TipoEstablecimiento.CMI)?.let { cmi ->
+                    medicionDao.insertar(DatosIniciales.lineaBase(cmi.id))
+                }
             }
 
             val diagnosticoDao = db.diagnosticoCie10Dao()
