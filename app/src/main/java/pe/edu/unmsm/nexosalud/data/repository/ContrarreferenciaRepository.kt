@@ -63,6 +63,7 @@ class ContrarreferenciaRepository @Inject constructor(
         }
     }
 
+    // Descarga las contrarreferencias pendientes de un hospital
     private suspend fun descargarDe(hospital: EstablecimientoEntity): Int =
         when (val r = api.listarContrarreferencias(hospital.urlApi)) {
             is Resultado.Error -> throw IllegalStateException(r.mensaje)

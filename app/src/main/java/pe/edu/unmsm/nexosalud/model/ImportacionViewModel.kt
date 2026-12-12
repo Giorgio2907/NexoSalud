@@ -23,6 +23,7 @@ class ImportacionViewModel @Inject constructor(
     private val _estado = MutableStateFlow<Carga<ResumenImportacion>?>(null)
     val estado: StateFlow<Carga<ResumenImportacion>?> = _estado.asStateFlow()
 
+    // Importa el archivo CSV elegido y muestra el resultado
     fun importar(uri: Uri) {
         if (_estado.value == Carga.Cargando) return
         viewModelScope.launch {

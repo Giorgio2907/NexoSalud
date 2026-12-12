@@ -29,8 +29,11 @@ class AuditoriaViewModel @Inject constructor(
 
     private var trabajo: Job? = null
 
+    // Cambia el filtro de día
     fun cambiarDia(valor: String) { _filtro.value = _filtro.value.copy(dia = valor) }
+    // Cambia el filtro de usuario
     fun cambiarUsuario(valor: String) { _filtro.value = _filtro.value.copy(usuario = valor) }
+    // Cambia el filtro de paciente
     fun cambiarPaciente(valor: String) { _filtro.value = _filtro.value.copy(paciente = valor) }
 
     // El resultado se aplica de inmediato: es un chip, no un texto
@@ -39,11 +42,13 @@ class AuditoriaViewModel @Inject constructor(
         buscar()
     }
 
+    // Quita todos los filtros y vuelve a buscar
     fun limpiarFiltros() {
         _filtro.value = FiltroAuditoria()
         buscar()
     }
 
+    // Consulta la auditoría con los filtros actuales
     fun buscar() {
         trabajo?.cancel()
         trabajo = viewModelScope.launch {

@@ -28,6 +28,7 @@ class AuthViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    // Inicia sesión con usuario y clave
     fun iniciarSesion(usuario: String, clave: String) {
         if (_cargando.value) return
         viewModelScope.launch {
@@ -46,10 +47,12 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    // Borra el mensaje de error
     fun limpiarError() {
         _error.value = null
     }
 
+    // Cierra la sesión local y la del servidor
     fun cerrarSesion() {
         val actual = repository.sesion.value
         repository.cerrarSesion()

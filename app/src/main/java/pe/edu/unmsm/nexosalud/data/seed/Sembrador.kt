@@ -14,6 +14,7 @@ import javax.inject.Singleton
 @Singleton
 class Sembrador @Inject constructor(private val db: AppDatabase) {
 
+    // Carga los datos iniciales que falten (usuarios, establecimientos, línea base, CIE-10)
     suspend fun sembrarSiHaceFalta() {
         // El hash cuesta CPU: solo se calcula para los usuarios que faltan,
         // y fuera del hilo principal y de la transacción.

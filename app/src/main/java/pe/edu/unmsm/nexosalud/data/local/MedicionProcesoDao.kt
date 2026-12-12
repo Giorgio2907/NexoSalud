@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface MedicionProcesoDao {
 
+    // Inserta una medición del panel
     @Insert
     suspend fun insertar(medicion: MedicionProcesoEntity): Long
 
@@ -19,6 +20,7 @@ interface MedicionProcesoDao {
     )
     fun ultima(escenario: String, idEstablecimiento: Int): Flow<MedicionProcesoEntity?>
 
+    // Cuenta las mediciones de un escenario
     @Query("SELECT COUNT(*) FROM medicion_proceso WHERE escenario = :escenario")
     suspend fun contar(escenario: String): Int
 }

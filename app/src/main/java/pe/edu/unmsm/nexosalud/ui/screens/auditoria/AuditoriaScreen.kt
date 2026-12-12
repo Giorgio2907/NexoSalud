@@ -154,6 +154,7 @@ fun AuditoriaScreen(sesion: Sesion, viewModel: AuditoriaViewModel) {
     }
 }
 
+// Tarjeta de un registro de auditoría
 @Composable
 private fun TarjetaAuditoria(registro: AuditoriaVista) {
     val esquema = MaterialTheme.colorScheme

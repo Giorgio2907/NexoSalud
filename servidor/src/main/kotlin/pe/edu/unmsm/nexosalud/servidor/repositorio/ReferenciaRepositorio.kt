@@ -119,6 +119,7 @@ class ReferenciaRepositorio {
             }
         }
 
+    // Lista las referencias recibidas por el hospital
     suspend fun listar(): List<ReferenciaResponse> =
         newSuspendedTransaction(Dispatchers.IO) {
             val ahora = ReglasAutorizacion.ahora()
@@ -127,6 +128,7 @@ class ReferenciaRepositorio {
                 .map { it.aResponse(ahora) }
         }
 
+    // Busca una referencia recibida con su paquete clínico
     suspend fun obtenerPorId(id: Int): ReferenciaDetalleResponse? =
         newSuspendedTransaction(Dispatchers.IO) {
             val ahora = ReglasAutorizacion.ahora()
@@ -141,6 +143,7 @@ class ReferenciaRepositorio {
                 .singleOrNull()
         }
 
+    // Convierte una fila de la tabla en la respuesta de la API
     private fun ResultRow.aResponse(ahora: LocalDateTime) = ReferenciaResponse(
         id = this[ReferenciaRecibidaTabla.id],
         idReferenciaOrigen = this[ReferenciaRecibidaTabla.idReferenciaOrigen],
@@ -180,6 +183,7 @@ class ReferenciaRepositorio {
             .limit(1)
             .any()
 
+    // Fecha y hora actual en formato ISO
     private fun ahoraIso(): String =
         LocalDateTime.now().withNano(0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 

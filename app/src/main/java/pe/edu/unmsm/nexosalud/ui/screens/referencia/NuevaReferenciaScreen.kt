@@ -45,6 +45,7 @@ import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
 import pe.edu.unmsm.nexosalud.ui.screens.pacientes.fechaLegible
 import java.text.Normalizer
 
+// Pantalla para registrar una referencia del paciente
 @Composable
 fun NuevaReferenciaScreen(
     idPaciente: Int,
@@ -296,6 +297,7 @@ fun NuevaReferenciaScreen(
     }
 }
 
+// Tarjeta que agrupa una sección del formulario
 @Composable
 private fun TarjetaSeccion(contenido: @Composable ColumnScope.() -> Unit) {
     Card(

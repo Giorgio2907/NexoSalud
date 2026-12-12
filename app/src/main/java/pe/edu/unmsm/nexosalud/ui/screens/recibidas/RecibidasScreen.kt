@@ -37,6 +37,7 @@ import pe.edu.unmsm.nexosalud.ui.components.EtiquetaEstadoReferencia
 import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
 import pe.edu.unmsm.nexosalud.ui.screens.pacientes.fechaLegible
 
+// Pantalla con la lista de referencias recibidas por el hospital
 @Composable
 fun RecibidasScreen(viewModel: RecibidasViewModel, onAbrir: (Int) -> Unit) {
     val esquema = MaterialTheme.colorScheme
@@ -118,6 +119,7 @@ fun RecibidasScreen(viewModel: RecibidasViewModel, onAbrir: (Int) -> Unit) {
     }
 }
 
+// Tarjeta de una referencia recibida
 @Composable
 private fun TarjetaRecibida(referencia: ReferenciaResponse, onClick: () -> Unit) {
     val esquema = MaterialTheme.colorScheme

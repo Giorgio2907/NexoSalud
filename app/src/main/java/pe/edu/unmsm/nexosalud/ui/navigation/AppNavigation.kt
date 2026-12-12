@@ -62,6 +62,7 @@ import pe.edu.unmsm.nexosalud.model.ImportacionViewModel
 import pe.edu.unmsm.nexosalud.model.SegundoPlanoViewModel
 import pe.edu.unmsm.nexosalud.ui.screens.panel.PanelScreen
 import androidx.compose.material.icons.filled.BarChart
+// Define las pantallas de la app y la navegación entre ellas
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavigation(
@@ -295,6 +296,7 @@ fun AppNavigation(
 
 private data class ItemBarra(val ruta: Routes, val icono: ImageVector)
 
+// Barra inferior con las secciones principales
 @Composable
 private fun BottomBar(
     navController: NavController,

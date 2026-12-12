@@ -46,6 +46,7 @@ import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+// Pantalla con la lista de pacientes y el registro de uno nuevo
 @Composable
 fun PacientesScreen(viewModel: PacienteViewModel, onAbrirDetalle: (Int) -> Unit) {
     val pacientes by viewModel.pacientes.collectAsState()
@@ -151,6 +152,7 @@ fun PacientesScreen(viewModel: PacienteViewModel, onAbrirDetalle: (Int) -> Unit)
     }
 }
 
+// Fila de la lista con el código y la fecha del paciente
 @Composable
 private fun FilaPaciente(paciente: PacienteEntity, onClick: () -> Unit) {
     Card(
@@ -195,6 +197,7 @@ private fun FilaPaciente(paciente: PacienteEntity, onClick: () -> Unit) {
     }
 }
 
+// Convierte una fecha ISO al formato dd/MM/yyyy HH:mm
 fun fechaLegible(iso: String): String =
     try {
         LocalDateTime.parse(iso).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))

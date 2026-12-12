@@ -32,6 +32,7 @@ import pe.edu.unmsm.nexosalud.servidor.servicio.AutenticacionServicio
 import pe.edu.unmsm.nexosalud.servidor.servicio.ReferenciaServicio
 import pe.edu.unmsm.nexosalud.servidor.servicio.ResultadoLogin
 
+// Define todas las rutas de la API (login, referencias, auditoría, etc.)
 fun Application.configureRouting() {
     val autenticacion = AutenticacionServicio(
         UsuarioRepositorio(), attributes[ServicioTokenKey], attributes[LimitadorKey]
@@ -299,6 +300,7 @@ fun Application.configureRouting() {
             get("/api/auditoria") {
                 call.exigirRol(Roles.HOSPITAL) ?: return@get
                 val parametros = call.request.queryParameters
+                // Lee un parámetro de la consulta; si viene vacío devuelve null
                 fun texto(nombre: String) = parametros[nombre]?.trim()?.takeIf { it.isNotEmpty() }
                 call.respond(
                     auditoria.listar(

@@ -54,6 +54,7 @@ class PanelViewModel @Inject constructor(
 
     private var trabajo: Job? = null
 
+    // Recalcula los indicadores del panel con los datos actuales
     fun actualizar() {
         trabajo?.cancel()
         trabajo = viewModelScope.launch {
@@ -94,6 +95,7 @@ class PanelViewModel @Inject constructor(
         }
     }
 
+    // Borra el mensaje después de mostrarlo
     fun mensajeMostrado() {
         _mensaje.value = null
     }

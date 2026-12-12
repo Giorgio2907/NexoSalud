@@ -48,38 +48,46 @@ class ResumenViewModel @Inject constructor(
     private val _guardando = MutableStateFlow(false)
     val guardando: StateFlow<Boolean> = _guardando.asStateFlow()
 
+    // Devuelve los resúmenes del paciente con su alerta de pertinencia
     fun resumenesDe(idPaciente: Int): Flow<List<ResumenConAlerta>> =
         repository.listarPorPaciente(idPaciente)
 
+    // Guarda en el borrador el diagnóstico CIE-10 elegido
     fun seleccionarDiagnostico(diagnostico: DiagnosticoCie10Entity) {
         _borrador.update { it.copy(diagnostico = diagnostico) }
         _mensaje.value = null
     }
 
+    // Quita el diagnóstico del borrador
     fun quitarDiagnostico() {
         _borrador.update { it.copy(diagnostico = null) }
     }
 
+    // Agrega un ítem (medicamento, alergia, etc.) al borrador
     fun agregarItem(tipo: String, descripcion: String) {
         _borrador.update { it.copy(items = it.items + ItemBorrador(tipo, descripcion.trim())) }
         _mensaje.value = null
     }
 
+    // Quita del borrador el ítem en la posición indicada
     fun quitarItem(posicion: Int) {
         _borrador.update { actual ->
             actual.copy(items = actual.items.filterIndexed { i, _ -> i != posicion })
         }
     }
 
+    // Limpia el borrador y el mensaje para empezar un resumen nuevo
     fun reiniciar() {
         _borrador.value = BorradorResumen()
         _mensaje.value = null
     }
 
+    // Borra el mensaje después de mostrarlo
     fun mensajeMostrado() {
         _mensaje.value = null
     }
 
+    // Registra el resumen clínico del borrador y avisa si se guardó
     fun guardar(idPaciente: Int, alExito: () -> Unit) {
         if (_guardando.value) return
         viewModelScope.launch {

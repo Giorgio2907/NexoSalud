@@ -41,6 +41,7 @@ import pe.edu.unmsm.nexosalud.model.ImportacionViewModel
 import pe.edu.unmsm.nexosalud.model.SegundoPlanoViewModel
 import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
 
+// Pantalla de inicio con las tarjetas según el rol del usuario
 @Composable
 fun InicioScreen(
     sesion: Sesion,
@@ -154,6 +155,7 @@ fun InicioScreen(
     }
 }
 
+// Aviso con el estado de la sesión en el servidor
 @Composable
 private fun EstadoServidorAviso(estado: EstadoSesionServidor) {
     val ahora = System.currentTimeMillis() / 1000

@@ -25,6 +25,7 @@ fun ApplicationCall.identidad(): Identidad? {
     )
 }
 
+// Devuelve el usuario del token; si no hay sesión válida responde 401
 suspend fun ApplicationCall.exigirIdentidad(): Identidad? {
     val yo = identidad()
     if (yo == null) {

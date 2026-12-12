@@ -18,6 +18,7 @@ object HashClave {
     // tarde lo mismo en fallar que un usuario que sí existe.
     val hashDeRelleno: String by lazy { crear("clave-que-nadie-usa") }
 
+    // Genera el hash PBKDF2 de una clave con una sal aleatoria
     fun crear(clave: String): String {
         val sal = ByteArray(BYTES_SAL).also { SecureRandom().nextBytes(it) }
         val hash = derivar(clave, sal, ITERACIONES)
@@ -29,6 +30,7 @@ object HashClave {
         ).joinToString(SEPARADOR)
     }
 
+    // Comprueba si una clave coincide con el hash guardado
     fun verificar(clave: String, almacenado: String): Boolean {
         val partes = almacenado.split(SEPARADOR)
         if (partes.size != 4 || partes[0] != PREFIJO) return false
@@ -43,6 +45,7 @@ object HashClave {
         }
     }
 
+    // Deriva el hash PBKDF2 de la clave con la sal y las iteraciones dadas
     private fun derivar(clave: String, sal: ByteArray, iteraciones: Int): ByteArray {
         val especificacion = PBEKeySpec(clave.toCharArray(), sal, iteraciones, BITS_HASH)
         try {

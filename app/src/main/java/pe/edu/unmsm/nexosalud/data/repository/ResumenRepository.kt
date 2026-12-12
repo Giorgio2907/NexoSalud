@@ -29,6 +29,7 @@ class ResumenRepository @Inject constructor(
     private val pacienteDao: PacienteDao,
     private val auth: AuthRepository
 ) {
+    // Lista los resúmenes del paciente y marca los diagnósticos no pertinentes
     fun listarPorPaciente(idPaciente: Int): Flow<List<ResumenConAlerta>> =
         combine(
             resumenDao.listarConItems(idPaciente),
@@ -46,6 +47,7 @@ class ResumenRepository @Inject constructor(
             emit(emptyList())
         }
 
+    // Valida y registra un resumen clínico con sus ítems
     suspend fun registrar(
         idPaciente: Int,
         codigoCie10: String?,
@@ -99,6 +101,7 @@ class ResumenRepository @Inject constructor(
         )
     }
 
+    // Fecha y hora actual en formato ISO
     private fun ahoraIso(): String =
         LocalDateTime.now().withNano(0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 

@@ -81,6 +81,7 @@ private val FormasNexo = Shapes(
     large = RoundedCornerShape(16.dp)
 )
 
+// Aplica los colores y la tipografía de la app (claro u oscuro)
 @Composable
 fun NexoSaludTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

@@ -8,9 +8,11 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ReferenciaDao {
 
+    // Inserta una referencia
     @Insert
     suspend fun insertar(referencia: ReferenciaEntity): Long
 
+    // Lista las referencias de un paciente, la más reciente primero
     @Query("SELECT * FROM referencia WHERE id_paciente = :idPaciente ORDER BY id_referencia DESC")
     fun listarPorPaciente(idPaciente: Int): Flow<List<ReferenciaEntity>>
 
@@ -18,6 +20,7 @@ interface ReferenciaDao {
     @Query("SELECT * FROM referencia WHERE id_establecimiento_origen = :idOrigen")
     suspend fun listarDeOrigen(idOrigen: Int): List<ReferenciaEntity>
 
+    // Busca una referencia por su id
     @Query("SELECT * FROM referencia WHERE id_referencia = :id")
     suspend fun buscarPorId(id: Int): ReferenciaEntity?
 
@@ -25,6 +28,7 @@ interface ReferenciaDao {
     @Query("UPDATE referencia SET estado = :nuevo WHERE id_referencia = :id AND estado = :actual")
     suspend fun cambiarEstado(id: Int, actual: String, nuevo: String): Int
 
+    // Cuenta las referencias activas iguales (para no duplicarlas)
     @Query(
         "SELECT COUNT(*) FROM referencia WHERE id_paciente = :idPaciente " +
                 "AND id_establecimiento_destino = :idDestino " +

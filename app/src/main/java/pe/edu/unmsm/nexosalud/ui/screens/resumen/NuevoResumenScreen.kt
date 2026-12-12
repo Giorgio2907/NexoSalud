@@ -46,6 +46,7 @@ import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
 import pe.edu.unmsm.nexosalud.ui.components.EtiquetaTipoItem
 import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
 
+// Pantalla para registrar un resumen clínico del paciente
 @Composable
 fun NuevoResumenScreen(
     idPaciente: Int,
@@ -281,6 +282,7 @@ fun NuevoResumenScreen(
     }
 }
 
+// Tarjeta que agrupa una sección del formulario
 @Composable
 private fun TarjetaSeccion(contenido: @Composable ColumnScope.() -> Unit) {
     Card(

@@ -49,6 +49,7 @@ import pe.edu.unmsm.nexosalud.model.AuthViewModel
 import pe.edu.unmsm.nexosalud.ui.components.AvisoUi
 import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
 
+// Pantalla de inicio de sesión
 @Composable
 fun LoginScreen(viewModel: AuthViewModel) {
     val cargando by viewModel.cargando.collectAsState()

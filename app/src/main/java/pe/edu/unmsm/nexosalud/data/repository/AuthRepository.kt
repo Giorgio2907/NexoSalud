@@ -23,6 +23,7 @@ class AuthRepository @Inject constructor(
     private val _sesion = MutableStateFlow<Sesion?>(null)
     val sesion: StateFlow<Sesion?> = _sesion.asStateFlow()
 
+    // Valida usuario y clave contra la base local y abre la sesión
     suspend fun iniciarSesion(nombreUsuario: String, clave: String): Sesion {
         val nombre = nombreUsuario.trim().lowercase()
         require(nombre.isNotEmpty() && clave.isNotEmpty()) { "Escriba usuario y clave" }
@@ -60,6 +61,7 @@ class AuthRepository @Inject constructor(
         return nueva
     }
 
+    // Cierra la sesión local
     fun cerrarSesion() {
         _sesion.value = null
     }

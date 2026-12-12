@@ -22,10 +22,12 @@ data class ResumenFhir(
 // Hace lo contrario de PaqueteFhir.construir: lee el Bundle y devuelve un resumen.
 object LectorPaqueteFhir {
 
+    // Lee un Bundle FHIR y extrae el paciente y su resumen clínico
     fun leer(paquete: JsonObject): ResumenFhir {
         require(texto(paquete, "resourceType") == "Bundle") { "El paquete no es un Bundle" }
 
         val recursos = lista(paquete, "entry").mapNotNull { it["resource"] as? JsonObject }
+        // Filtra los recursos del paquete por su tipo
         fun de(tipo: String) = recursos.filter { texto(it, "resourceType") == tipo }
 
         val paciente = de("Patient").firstOrNull()
@@ -59,9 +61,11 @@ object LectorPaqueteFhir {
         )
     }
 
+    // Lee un campo de texto de un objeto JSON
     private fun texto(objeto: JsonObject?, clave: String): String? =
         (objeto?.get(clave) as? JsonPrimitive)?.contentOrNull
 
+    // Lee un arreglo de objetos de un objeto JSON
     private fun lista(objeto: JsonObject?, clave: String): List<JsonObject> =
         (objeto?.get(clave) as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
 

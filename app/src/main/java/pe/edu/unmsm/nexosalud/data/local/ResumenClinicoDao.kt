@@ -9,9 +9,11 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 abstract class ResumenClinicoDao {
 
+    // Inserta la cabecera de un resumen clínico
     @Insert
     abstract suspend fun insertarResumen(resumen: ResumenClinicoEntity): Long
 
+    // Inserta los ítems de un resumen clínico
     @Insert
     abstract suspend fun insertarItems(items: List<ItemClinicoEntity>)
 
@@ -26,9 +28,11 @@ abstract class ResumenClinicoDao {
         return id
     }
 
+    // Lista los resúmenes del paciente con sus ítems
     @Transaction
     @Query("SELECT * FROM resumen_clinico WHERE id_paciente = :idPaciente ORDER BY id_resumen DESC")
     abstract fun listarConItems(idPaciente: Int): Flow<List<ResumenConItems>>
+    // Devuelve el último resumen del paciente con sus ítems
     @Transaction
     @Query("SELECT * FROM resumen_clinico WHERE id_paciente = :idPaciente ORDER BY id_resumen DESC LIMIT 1")
     abstract suspend fun ultimoConItems(idPaciente: Int): ResumenConItems?

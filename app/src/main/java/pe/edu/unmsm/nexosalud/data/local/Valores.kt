@@ -20,6 +20,7 @@ object EstadoReferencia {
     const val CERRADA = "CERRADA"
 }
 
+// Nombre legible de un tipo de ítem clínico
 fun nombreTipoItem(tipo: String): String = when (tipo) {
     TipoItem.DIAGNOSTICO -> "Diagnóstico"
     TipoItem.MEDICAMENTO -> "Medicamento"
@@ -28,6 +29,7 @@ fun nombreTipoItem(tipo: String): String = when (tipo) {
     else -> tipo
 }
 
+// Nombre legible de un estado de referencia
 fun nombreEstadoReferencia(estado: String): String = when (estado) {
     EstadoReferencia.REGISTRADA -> "Registrada"
     EstadoReferencia.ENVIADA -> "Enviada"
@@ -53,6 +55,7 @@ object EstadoAutorizacion {
     const val VENCIDA = "VENCIDA"
 }
 
+// Nombre legible de un estado de autorización
 fun nombreEstadoAutorizacion(estado: String): String = when (estado) {
     EstadoAutorizacion.VIGENTE -> "Vigente"
     EstadoAutorizacion.REVOCADA -> "Revocada"
@@ -82,6 +85,7 @@ object ResultadoAuditoria {
     const val DENEGADO = "DENEGADO"
 }
 
+// Nombre legible de una acción de auditoría
 fun nombreAccionAuditoria(accion: String): String = when (accion) {
     AccionAuditoria.INICIO_SESION -> "Inicio de sesión"
     AccionAuditoria.CONSULTA_RESUMEN -> "Consulta de resumen"

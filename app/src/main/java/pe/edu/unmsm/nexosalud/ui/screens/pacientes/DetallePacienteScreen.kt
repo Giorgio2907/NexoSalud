@@ -71,6 +71,7 @@ import pe.edu.unmsm.nexosalud.ui.components.EtiquetaTipoItem
 import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
 import pe.edu.unmsm.nexosalud.ui.theme.nexo
 
+// Pantalla con los datos del paciente, sus resúmenes, referencias y autorizaciones
 @Composable
 fun DetallePacienteScreen(
     idPaciente: Int,
@@ -509,6 +510,7 @@ fun DetallePacienteScreen(
     }
 }
 
+// Tarjeta con el código y la fecha de registro del paciente
 @Composable
 private fun TarjetaPaciente(paciente: PacienteEntity) {
     val esquema = MaterialTheme.colorScheme
@@ -553,6 +555,7 @@ private fun TarjetaPaciente(paciente: PacienteEntity) {
     }
 }
 
+// Tarjeta de un resumen clínico con su diagnóstico principal
 @Composable
 private fun TarjetaResumen(registro: ResumenConAlerta) {
     val esquema = MaterialTheme.colorScheme
@@ -617,6 +620,7 @@ private fun TarjetaResumen(registro: ResumenConAlerta) {
     }
 }
 
+// Tarjeta de una referencia con sus botones de enviar y ver paquete
 @Composable
 private fun TarjetaReferencia(
     vista: ReferenciaVista,
@@ -704,6 +708,7 @@ private fun TarjetaReferencia(
     }
 }
 
+// Tarjeta de una autorización con su estado y el botón de revocar
 @Composable
 private fun TarjetaAutorizacion(
     vista: AutorizacionVista,
@@ -759,6 +764,7 @@ private fun TarjetaAutorizacion(
     }
 }
 
+// Texto de los días que faltan para que venza una autorización
 private fun textoVencimiento(dias: Long): String = when (dias) {
     0L -> "Vence hoy"
     1L -> "Vence en 1 día"

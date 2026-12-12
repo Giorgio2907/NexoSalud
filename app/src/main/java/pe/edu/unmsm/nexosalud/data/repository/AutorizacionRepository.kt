@@ -82,6 +82,7 @@ class AutorizacionRepository @Inject constructor(
             EstadoAutorizacion.VENCIDA
         )
 
+    // Revoca una autorización vigente y avisa al hospital
     suspend fun revocar(
         idAutorizacion: Int,
         ahora: LocalDateTime = LocalDateTime.now()
@@ -139,6 +140,7 @@ class AutorizacionRepository @Inject constructor(
         return avisadas
     }
 
+    // Envía al servidor del hospital el aviso de revocación
     private suspend fun avisarAlHospital(
         autorizacion: AutorizacionEntity,
         origen: String
@@ -151,6 +153,7 @@ class AutorizacionRepository @Inject constructor(
         return api.revocarAutorizacion(direccion, RevocacionRequest(origen, autorizacion.id))
     }
 
+    // Valida y registra una autorización nueva del paciente
     suspend fun registrar(
         idPaciente: Int,
         idHospital: Int?,

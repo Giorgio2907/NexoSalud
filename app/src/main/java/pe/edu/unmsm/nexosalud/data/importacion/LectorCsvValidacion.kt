@@ -23,6 +23,7 @@ object LectorCsvValidacion {
     private val POSIBLE_DNI = Regex("\\b\\d{8}\\b")
     private const val BOM = "\uFEFF"
 
+    // Lee el texto CSV y lo convierte en filas validadas
     fun leer(texto: String): LecturaCsv {
         // El BOM lo agrega Excel al guardar como "CSV UTF-8"
         val lineas = texto.removePrefix(BOM).lines()

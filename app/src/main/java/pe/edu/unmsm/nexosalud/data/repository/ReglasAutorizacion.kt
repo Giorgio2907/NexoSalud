@@ -12,11 +12,14 @@ object ReglasAutorizacion {
     // Duraciones permitidas, en días. Es una decisión nuestra, a confirmar con el CMI.
     val DURACIONES_DIAS = listOf(7, 30, 90, 180)
 
+    // Indica si la duración en días es una de las permitidas
     fun esDuracionValida(dias: Int): Boolean = dias in DURACIONES_DIAS
 
+    // Calcula la fecha en que vence la autorización
     fun fechaFin(inicio: LocalDateTime, dias: Int): LocalDateTime =
         inicio.plusDays(dias.toLong())
 
+    // Convierte una fecha al formato ISO sin nanosegundos
     fun aIso(fecha: LocalDateTime): String =
         fecha.withNano(0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
@@ -34,6 +37,7 @@ object ReglasAutorizacion {
             else -> EstadoAutorizacion.VENCIDA
         }
 
+    // Indica si la autorización sigue vigente en este momento
     fun estaVigente(autorizacion: AutorizacionEntity, ahora: LocalDateTime): Boolean =
         estadoEfectivo(autorizacion, ahora) == EstadoAutorizacion.VIGENTE
 

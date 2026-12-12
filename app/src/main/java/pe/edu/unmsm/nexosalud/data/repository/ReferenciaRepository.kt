@@ -54,6 +54,7 @@ class ReferenciaRepository @Inject constructor(
             lista.filter { it.tipo == TipoEstablecimiento.HOSPITAL }
         }
 
+    // Lista las referencias del paciente con el nombre del destino
     fun listarPorPaciente(idPaciente: Int): Flow<List<ReferenciaVista>> =
         combine(
             referenciaDao.listarPorPaciente(idPaciente),
@@ -72,6 +73,7 @@ class ReferenciaRepository @Inject constructor(
             emit(emptyList())
         }
 
+    // Valida y registra una referencia nueva del paciente
     suspend fun registrar(
         idPaciente: Int,
         idDestino: Int?,
@@ -236,6 +238,7 @@ class ReferenciaRepository @Inject constructor(
         return resultado
     }
 
+    // Guarda la dirección del servidor del hospital (solo CMI)
     suspend fun guardarDireccion(idHospital: Int, direccion: String) {
         sesionCmi("Solo el personal del CMI configura el hospital")
         val hospital = establecimientoDao.buscarPorId(idHospital)
@@ -244,11 +247,13 @@ class ReferenciaRepository @Inject constructor(
         establecimientoDao.actualizarUrlApi(hospital.id, normalizarDireccion(direccion))
     }
 
+    // Prueba la conexión con el servidor (solo CMI)
     suspend fun probarConexion(direccion: String): Resultado<String> {
         sesionCmi("Solo el personal del CMI prueba la conexión")
         return api.probarConexion(normalizarDireccion(direccion))
     }
 
+    // Devuelve la sesión actual si es del CMI; si no, lanza un error
     private fun sesionCmi(mensaje: String): Sesion {
         val sesion = auth.sesion.value
             ?: throw IllegalArgumentException("Inicie sesión para continuar")

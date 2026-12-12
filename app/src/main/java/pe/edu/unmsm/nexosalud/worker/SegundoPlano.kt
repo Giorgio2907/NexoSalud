@@ -45,6 +45,7 @@ object SegundoPlano {
             .enqueueUniqueWork(TRABAJO_MANUAL, ExistingWorkPolicy.REPLACE, trabajo)
     }
 
+    // Cancela la revisión periódica en segundo plano
     fun detener(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(TRABAJO_PERIODICO)
     }

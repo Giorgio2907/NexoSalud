@@ -12,8 +12,10 @@ object ReglasAutorizacion {
     // Las fechas de la autorización no llevan zona: se comparan con la hora de Lima
     private val ZONA = ZoneId.of("America/Lima")
 
+    // Fecha y hora actual en la zona horaria de Lima
     fun ahora(): LocalDateTime = LocalDateTime.now(ZONA).withNano(0)
 
+    // Estado real de una autorización hoy (una vigente puede estar ya vencida)
     fun estadoEfectivo(estado: String, fechaFin: String, ahora: LocalDateTime): String =
         when (estado) {
             REVOCADA -> REVOCADA

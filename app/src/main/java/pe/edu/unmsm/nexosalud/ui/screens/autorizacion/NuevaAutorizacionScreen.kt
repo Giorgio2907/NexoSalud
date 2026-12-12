@@ -35,6 +35,7 @@ import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
 import pe.edu.unmsm.nexosalud.ui.screens.pacientes.fechaLegible
 import java.time.LocalDateTime
 
+// Pantalla para registrar una autorización del paciente
 @Composable
 fun NuevaAutorizacionScreen(
     idPaciente: Int,
@@ -180,6 +181,7 @@ fun NuevaAutorizacionScreen(
     }
 }
 
+// Tarjeta que agrupa una sección del formulario
 @Composable
 private fun TarjetaSeccion(contenido: @Composable ColumnScope.() -> Unit) {
     Card(

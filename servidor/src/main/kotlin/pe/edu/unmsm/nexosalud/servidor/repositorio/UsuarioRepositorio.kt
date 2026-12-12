@@ -10,6 +10,7 @@ import pe.edu.unmsm.nexosalud.servidor.modelo.UsuarioServidor
 
 class UsuarioRepositorio {
 
+    // Busca un usuario del servidor por su nombre
     suspend fun buscarPorNombre(nombre: String): UsuarioServidor? =
         newSuspendedTransaction(Dispatchers.IO) {
             UsuarioServidorTabla.selectAll()
@@ -25,8 +26,10 @@ class UsuarioRepositorio {
                 .singleOrNull()
         }
 
+    // Indica si ya existe un usuario con ese nombre
     suspend fun existe(nombre: String): Boolean = buscarPorNombre(nombre) != null
 
+    // Inserta un usuario con su hash de clave, rol y establecimiento
     suspend fun insertar(nombre: String, claveHash: String, rol: String, establecimiento: String) {
         newSuspendedTransaction(Dispatchers.IO) {
             UsuarioServidorTabla.insert {

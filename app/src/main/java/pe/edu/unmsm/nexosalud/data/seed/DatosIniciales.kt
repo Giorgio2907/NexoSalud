@@ -55,6 +55,7 @@ object DatosIniciales {
         )
     }
 
+    // Crea un diagnóstico CIE-10 del catálogo inicial
     private fun dx(codigo: String, descripcion: String, noPertinente: Boolean = false) =
         DiagnosticoCie10Entity(
             codigo = codigo,

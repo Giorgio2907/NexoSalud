@@ -17,26 +17,34 @@ import kotlinx.coroutines.CancellationException
 import java.io.IOException
 
 interface ServidorApi {
+    // Inicia sesión en el servidor y devuelve el token
     suspend fun iniciarSesion(direccion: String, usuario: String, clave: String): Resultado<LoginResponse>
 
+    // Cierra la sesión en el servidor e invalida el token
     suspend fun cerrarSesion(direccion: String, token: String): Resultado<Unit>
 
+    // Envía una referencia (paquete FHIR) al hospital de destino
     suspend fun enviarReferencia(
         direccion: String,
         request: ReferenciaRequest
     ): Resultado<ConfirmacionResponse>
 
+    // Comprueba que el servidor responde en la dirección indicada
     suspend fun probarConexion(direccion: String): Resultado<String>
 
+    // Lista las referencias que recibió el hospital
     suspend fun listarReferencias(direccion: String): Resultado<List<ReferenciaResponse>>
 
+    // Obtiene el detalle de una referencia recibida
     suspend fun obtenerReferencia(direccion: String, id: Int): Resultado<ReferenciaDetalleResponse>
 
+    // Avisa al hospital que una autorización fue revocada
     suspend fun revocarAutorizacion(
         direccion: String,
         request: RevocacionRequest
     ): Resultado<RevocacionResponse>
 
+    // Consulta la bitácora de auditoría del servidor con filtros opcionales
     suspend fun listarAuditoria(
         direccion: String,
         desde: String?,
@@ -46,14 +54,17 @@ interface ServidorApi {
         resultado: String?
     ): Resultado<List<AuditoriaDto>>
 
+    // Envía la contrarreferencia del hospital al CMI de origen
     suspend fun enviarContrarreferencia(
         direccion: String,
         idServidor: Int,
         request: ContrarreferenciaRequest
     ): Resultado<ContrarreferenciaResponse>
 
+    // Lista las contrarreferencias pendientes de recoger por el CMI
     suspend fun listarContrarreferencias(direccion: String): Resultado<List<ContrarreferenciaPendienteDto>>
 
+    // Confirma al servidor que el CMI recibió una contrarreferencia
     suspend fun confirmarContrarreferencia(
         direccion: String,
         request: ConfirmacionContrarreferenciaRequest
@@ -65,6 +76,7 @@ class KtorServidorApi(
     private val almacen: AlmacenToken
 ) : ServidorApi {
 
+    // Llama a /api/auth/login y guarda el token recibido
     override suspend fun iniciarSesion(
         direccion: String,
         usuario: String,
@@ -79,12 +91,14 @@ class KtorServidorApi(
         else Resultado.Error(mensajeDe(respuesta))
     }
 
+    // Llama a /api/auth/logout con el token actual
     override suspend fun cerrarSesion(direccion: String, token: String): Resultado<Unit> = llamar {
         val respuesta = client.post("${base(direccion)}/api/auth/logout") { bearerAuth(token) }
         if (respuesta.status == HttpStatusCode.OK) Resultado.Exito(Unit)
         else Resultado.Error(mensajeDe(respuesta))
     }
 
+    // Hace POST de la referencia con el token de la sesión
     override suspend fun enviarReferencia(
         direccion: String,
         request: ReferenciaRequest
@@ -109,15 +123,18 @@ class KtorServidorApi(
         else Resultado.Error("El servidor respondió con el código ${respuesta.status.value}")
     }
 
+    // Hace GET de /api/referencias
     override suspend fun listarReferencias(direccion: String): Resultado<List<ReferenciaResponse>> =
         obtener(direccion, "/api/referencias")
 
+    // Hace GET del detalle de una referencia por su id
     override suspend fun obtenerReferencia(
         direccion: String,
         id: Int
     ): Resultado<ReferenciaDetalleResponse> =
         obtener(direccion, "/api/referencias/$id")
 
+    // Hace POST de la revocación con el token de la sesión
     override suspend fun revocarAutorizacion(
         direccion: String,
         request: RevocacionRequest
@@ -131,6 +148,7 @@ class KtorServidorApi(
         else errorDe(respuesta)
     }
 
+    // Hace POST de la contrarreferencia de una referencia del servidor
     override suspend fun enviarContrarreferencia(
         direccion: String,
         idServidor: Int,
@@ -148,10 +166,12 @@ class KtorServidorApi(
         }
     }
 
+    // Hace GET de /api/contrarreferencias
     override suspend fun listarContrarreferencias(
         direccion: String
     ): Resultado<List<ContrarreferenciaPendienteDto>> = obtener(direccion, "/api/contrarreferencias")
 
+    // Hace POST de la confirmación de recepción de una contrarreferencia
     override suspend fun confirmarContrarreferencia(
         direccion: String,
         request: ConfirmacionContrarreferenciaRequest
@@ -200,6 +220,7 @@ class KtorServidorApi(
         return llamar { bloque(token) }
     }
 
+    // Ejecuta una llamada y convierte los errores de red en Resultado.Error
     private suspend fun <T> llamar(bloque: suspend () -> Resultado<T>): Resultado<T> =
         try {
             bloque()
@@ -236,6 +257,7 @@ class KtorServidorApi(
         return detalle.ifBlank { "El servidor respondió con el código ${respuesta.status.value}" }
     }
 
+    // Quita la barra final de la dirección del servidor
     private fun base(direccion: String) = direccion.trimEnd('/')
 
     companion object {

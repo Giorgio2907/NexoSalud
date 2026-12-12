@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface RegistroAuditoriaDao {
 
+    // Inserta un registro de auditoría
     @Insert
     suspend fun insertar(registro: RegistroAuditoriaEntity): Long
 

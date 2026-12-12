@@ -15,6 +15,7 @@ object SembradorUsuarios {
         Demo("admin.hospital", Roles.HOSPITAL, "Hospital Nacional Sergio E. Bernales")
     )
 
+    // Crea las cuentas de demostración que todavía no existan
     suspend fun sembrarDemo(
         repositorio: UsuarioRepositorio,
         clave: String = claveDemo(),

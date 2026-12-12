@@ -7,6 +7,7 @@ import java.io.File
 
 object DatabaseFactory {
 
+    // Conecta con la base SQLite del servidor y crea las tablas que falten
     fun init(ruta: String = "data/nexo_servidor.db") {
         // SQLite no crea carpetas: sin esto, falla si no existe "data/"
         File(ruta).absoluteFile.parentFile?.mkdirs()

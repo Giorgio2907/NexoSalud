@@ -11,13 +11,16 @@ import kotlinx.coroutines.flow.catch
 
 class PacienteRepository @Inject constructor(private val dao: PacienteDao) {
 
+    // Devuelve el paciente con ese id; si falla, una lista vacía
     fun listarPorId(id: Int): Flow<List<PacienteEntity>> =
         dao.listarPorId(id).catch { e ->
             Log.e("ROOM", "Error al listar paciente", e)
             emit(emptyList())
         }
+    // Lista todos los pacientes
     fun listar(): Flow<List<PacienteEntity>> = dao.listar()
 
+    // Valida el código y registra un paciente nuevo
     suspend fun registrar(codigo: String): Long {
         val limpio = codigo.trim().uppercase()
 
@@ -33,6 +36,7 @@ class PacienteRepository @Inject constructor(private val dao: PacienteDao) {
         )
     }
 
+    // Fecha y hora actual en formato ISO
     private fun ahoraIso(): String =
         LocalDateTime.now().withNano(0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 }

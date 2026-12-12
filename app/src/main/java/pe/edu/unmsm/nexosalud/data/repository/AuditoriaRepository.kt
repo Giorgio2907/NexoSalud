@@ -11,6 +11,7 @@ import javax.inject.Singleton
 class AuditoriaRepository @Inject constructor(
     private val dao: RegistroAuditoriaDao
 ) {
+    // Guarda un registro en la bitácora de auditoría
     suspend fun registrar(
         idUsuario: Int?,
         idPaciente: Int?,

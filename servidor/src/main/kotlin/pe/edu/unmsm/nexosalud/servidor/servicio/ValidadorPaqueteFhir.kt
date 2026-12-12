@@ -11,6 +11,7 @@ object ValidadorPaqueteFhir {
     private const val SISTEMA_CIE10 = "http://hl7.org/fhir/sid/icd-10"
     private val DATOS_PERSONALES = listOf("name", "birthDate", "telecom", "address", "gender")
 
+    // Revisa que el paquete FHIR tenga la estructura y el paciente correctos
     fun validar(paquete: JsonObject, codigoPaciente: String) {
         require(texto(paquete, "resourceType") == "Bundle" && texto(paquete, "type") == "document") {
             "El paquete clínico debe ser un Bundle FHIR de tipo document"
@@ -86,8 +87,10 @@ object ValidadorPaqueteFhir {
         require(conCie10) { "El resumen debe incluir al menos un diagnóstico codificado en CIE-10" }
     }
 
+    // Lee un campo de texto de un objeto JSON
     private fun texto(objeto: JsonObject?, clave: String): String? =
         (objeto?.get(clave) as? JsonPrimitive)?.contentOrNull
 
+    // Devuelve el tipo de recurso FHIR de un objeto
     private fun tipoDe(recurso: JsonObject?): String? = texto(recurso, "resourceType")
 }

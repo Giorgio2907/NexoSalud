@@ -14,6 +14,7 @@ import pe.edu.unmsm.nexosalud.data.importacion.LectorArchivoAndroid
 @InstallIn(SingletonComponent::class)
 object ArchivoModule {
 
+    // Entrega el lector de archivos de Android
     @Provides
     fun provideLectorArchivo(@ApplicationContext context: Context): LectorArchivo =
         LectorArchivoAndroid(context)

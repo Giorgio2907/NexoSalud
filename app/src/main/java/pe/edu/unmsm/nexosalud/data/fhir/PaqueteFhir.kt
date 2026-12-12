@@ -43,6 +43,7 @@ object PaqueteFhir {
 
     private class Recurso(val url: String, val json: JsonObject, val tipo: String)
 
+    // Construye el Bundle FHIR con el paciente, el establecimiento y el resumen
     fun construir(
         paciente: PacienteEntity,
         establecimiento: EstablecimientoEntity,
@@ -113,6 +114,7 @@ object PaqueteFhir {
         }
     }
 
+    // Convierte un ítem clínico en su recurso FHIR (Condition, MedicationStatement, etc.)
     private fun recursoDe(item: ItemClinicoEntity, urlPaciente: String, fecha: String): JsonObject =
         when (item.tipo) {
             TipoItem.DIAGNOSTICO -> buildJsonObject {
@@ -174,13 +176,16 @@ object PaqueteFhir {
             else -> throw IllegalArgumentException("Tipo de dato clínico no soportado: ${item.tipo}")
         }
 
+    // Arma una entrada del Bundle con su URL y su recurso
     private fun entrada(url: String, recurso: JsonObject) = buildJsonObject {
         put("fullUrl", url)
         put("resource", recurso)
     }
 
+    // Arma una referencia FHIR a otro recurso
     private fun referencia(url: String) = buildJsonObject { put("reference", url) }
 
+    // Arma un CodeableConcept con sistema, código y nombre
     private fun codificacion(sistema: String, codigo: String, nombre: String? = null) = buildJsonObject {
         putJsonArray("coding") {
             add(buildJsonObject {

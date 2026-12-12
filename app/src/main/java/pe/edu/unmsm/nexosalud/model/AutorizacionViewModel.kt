@@ -63,6 +63,7 @@ class AutorizacionViewModel @Inject constructor(
         }
     }
 
+    // Revoca una autorización y avisa al hospital
     fun revocar(idAutorizacion: Int, alExito: () -> Unit) {
         if (_revocando.value != null) return
         viewModelScope.launch {
@@ -111,22 +112,27 @@ class AutorizacionViewModel @Inject constructor(
         }
     }
 
+    // Cierra el aviso con el resultado de la revocación
     fun cerrarResultadoRevocacion() {
         _resultadoRevocacion.value = null
     }
 
+    // Devuelve las autorizaciones del paciente para mostrarlas
     fun autorizacionesDe(idPaciente: Int): Flow<List<AutorizacionVista>> =
         repository.listarPorPaciente(idPaciente)
 
+    // Guarda en el borrador el hospital elegido
     fun elegirHospital(id: Int) {
         _borrador.update { it.copy(idHospital = id) }
     }
 
+    // Guarda en el borrador la duración en días
     fun elegirDuracion(dias: Int) {
         _borrador.update { it.copy(dias = dias) }
         _mensaje.value = null
     }
 
+    // Marca si el paciente dio su consentimiento
     fun marcarConsentimiento(valor: Boolean) {
         _borrador.update { it.copy(consentimiento = valor) }
         _mensaje.value = null
@@ -139,10 +145,12 @@ class AutorizacionViewModel @Inject constructor(
         _resultadoRevocacion.value = null
     }
 
+    // Borra el mensaje después de mostrarlo
     fun mensajeMostrado() {
         _mensaje.value = null
     }
 
+    // Registra la autorización del borrador y avisa si se guardó
     fun guardar(idPaciente: Int, alExito: () -> Unit) {
         if (_guardando.value) return
         viewModelScope.launch {

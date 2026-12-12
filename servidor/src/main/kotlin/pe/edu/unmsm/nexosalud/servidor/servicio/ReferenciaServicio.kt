@@ -89,6 +89,7 @@ class ReferenciaServicio(private val repositorio: ReferenciaRepositorio) {
         )
     }
 
+    // Convierte un texto en fecha; si no es válido devuelve null
     private fun fechaIso(texto: String): LocalDateTime? =
         runCatching { LocalDateTime.parse(texto.trim()) }.getOrNull()
 

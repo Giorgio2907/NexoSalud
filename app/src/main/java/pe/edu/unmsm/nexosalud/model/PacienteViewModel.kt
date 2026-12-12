@@ -29,6 +29,7 @@ class PacienteViewModel @Inject constructor(
     private val _mensaje = MutableStateFlow<MensajeUi?>(null)
     val mensaje: StateFlow<MensajeUi?> = _mensaje.asStateFlow()
 
+    // Registra un paciente con el código indicado
     fun registrar(codigo: String, alExito: () -> Unit = {}) {
         viewModelScope.launch {
             try {
@@ -41,8 +42,10 @@ class PacienteViewModel @Inject constructor(
         }
     }
 
+    // Devuelve el paciente con ese id
     fun listarPorId(id: Int): Flow<List<PacienteEntity>> = repository.listarPorId(id)
 
+    // Borra el mensaje después de mostrarlo
     fun mensajeMostrado() {
         _mensaje.value = null
     }

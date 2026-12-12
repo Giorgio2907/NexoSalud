@@ -28,6 +28,7 @@ class ServicioToken(secreto: String, private val minutosVida: Long = 30) {
         .withAudience(AUDIENCIA)
         .build()
 
+    // Emite un token firmado con el usuario, su rol y su establecimiento
     fun emitir(
         usuario: String,
         rol: String,
@@ -53,6 +54,7 @@ class ServicioToken(secreto: String, private val minutosVida: Long = 30) {
         const val AUDIENCIA = "nexo-api"
         private const val LARGO_MINIMO = 32
 
+        // Crea el servicio de tokens con un secreto aleatorio
         fun aleatorio(minutosVida: Long = 30): ServicioToken {
             val bytes = ByteArray(48).also { SecureRandom().nextBytes(it) }
             return ServicioToken(Base64.getEncoder().encodeToString(bytes), minutosVida)

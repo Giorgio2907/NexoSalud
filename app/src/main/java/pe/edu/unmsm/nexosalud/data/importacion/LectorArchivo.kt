@@ -8,12 +8,14 @@ import java.io.ByteArrayOutputStream
 
 // Lee el archivo que eligió el usuario. Es una interfaz para probar la importación sin Android.
 fun interface LectorArchivo {
+    // Lee el contenido de un archivo como texto
     suspend fun leer(uri: Uri): String
 }
 
 // RF17: lee con ContentResolver, en Dispatchers.IO y con un tope de tamaño
 class LectorArchivoAndroid(private val context: Context) : LectorArchivo {
 
+    // Lee el archivo con ContentResolver en un hilo de entrada/salida
     override suspend fun leer(uri: Uri): String = withContext(Dispatchers.IO) {
         val entrada = context.contentResolver.openInputStream(uri)
             ?: throw IllegalArgumentException("No se pudo abrir el archivo")

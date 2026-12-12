@@ -36,6 +36,7 @@ import pe.edu.unmsm.nexosalud.data.local.EstadoAutorizacion
 import pe.edu.unmsm.nexosalud.data.local.nombreEstadoAutorizacion
 enum class TipoAviso { EXITO, ERROR, ALERTA, INFO }
 
+// Aviso de color según su tipo (éxito, error, información)
 @Composable
 fun AvisoUi(texto: String, tipo: TipoAviso, modifier: Modifier = Modifier) {
     val esquema = MaterialTheme.colorScheme
@@ -64,6 +65,7 @@ fun AvisoUi(texto: String, tipo: TipoAviso, modifier: Modifier = Modifier) {
     }
 }
 
+// Etiqueta pequeña con texto y colores
 @Composable
 fun Etiqueta(
     texto: String,
@@ -83,6 +85,7 @@ fun Etiqueta(
     )
 }
 
+// Mensaje con ícono que se muestra cuando una lista está vacía
 @Composable
 fun EstadoVacio(icono: ImageVector, texto: String, modifier: Modifier = Modifier) {
     Column(
@@ -106,6 +109,7 @@ fun EstadoVacio(icono: ImageVector, texto: String, modifier: Modifier = Modifier
     }
 }
 
+// Etiqueta con el tipo de un ítem clínico
 @Composable
 fun EtiquetaTipoItem(tipo: String, modifier: Modifier = Modifier) {
     val esquema = MaterialTheme.colorScheme
@@ -117,6 +121,7 @@ fun EtiquetaTipoItem(tipo: String, modifier: Modifier = Modifier) {
     Etiqueta(texto = nombreTipoItem(tipo), fondo = fondo, contenido = contenido, modifier = modifier)
 }
 
+// Etiqueta con el estado de una referencia
 @Composable
 fun EtiquetaEstadoReferencia(estado: String, modifier: Modifier = Modifier) {
     val esquema = MaterialTheme.colorScheme
@@ -135,6 +140,7 @@ fun EtiquetaEstadoReferencia(estado: String, modifier: Modifier = Modifier) {
     )
 }
 
+// Etiqueta con el estado de una autorización
 @Composable
 fun EtiquetaEstadoAutorizacion(estado: String, modifier: Modifier = Modifier) {
     val esquema = MaterialTheme.colorScheme

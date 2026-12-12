@@ -39,6 +39,7 @@ import pe.edu.unmsm.nexosalud.ui.components.EtiquetaTipoItem
 import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
 import pe.edu.unmsm.nexosalud.ui.screens.pacientes.fechaLegible
 
+// Pantalla con el detalle de una referencia recibida y su contrarreferencia
 @Composable
 fun DetalleRecibidaScreen(
     idServidor: Int,
@@ -127,6 +128,7 @@ fun DetalleRecibidaScreen(
     }
 }
 
+// Cabecera con los datos de la referencia recibida
 @Composable
 private fun Cabecera(datos: DetalleRecibido) {
     val esquema = MaterialTheme.colorScheme
@@ -173,6 +175,7 @@ private fun Cabecera(datos: DetalleRecibido) {
     }
 }
 
+// Tarjeta con el resumen clínico que llegó en el paquete
 @Composable
 private fun ResumenClinico(datos: DetalleRecibido) {
     val esquema = MaterialTheme.colorScheme
@@ -218,6 +221,7 @@ private fun ResumenClinico(datos: DetalleRecibido) {
     }
 }
 
+// Fila con la etiqueta del tipo y el texto de un ítem
 @Composable
 private fun Fila(tipo: String, texto: String) {
     Row(

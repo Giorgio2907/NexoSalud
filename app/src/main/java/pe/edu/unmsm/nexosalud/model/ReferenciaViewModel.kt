@@ -64,31 +64,38 @@ class ReferenciaViewModel @Inject constructor(
     private val _probando = MutableStateFlow(false)
     val probando: StateFlow<Boolean> = _probando.asStateFlow()
 
+    // Devuelve las referencias del paciente para mostrarlas en pantalla
     fun referenciasDe(idPaciente: Int): Flow<List<ReferenciaVista>> =
         repository.listarPorPaciente(idPaciente)
 
+    // Guarda en el borrador el establecimiento de destino elegido
     fun elegirDestino(id: Int) {
         _borrador.update { it.copy(idDestino = id) }
     }
 
+    // Guarda en el borrador la especialidad elegida
     fun elegirEspecialidad(especialidad: String) {
         _borrador.update { it.copy(especialidad = especialidad) }
         _mensaje.value = null
     }
 
+    // Quita la especialidad del borrador
     fun quitarEspecialidad() {
         _borrador.update { it.copy(especialidad = null) }
     }
 
+    // Limpia el borrador y el mensaje para empezar una referencia nueva
     fun reiniciar() {
         _borrador.value = BorradorReferencia()
         _mensaje.value = null
     }
 
+    // Borra el mensaje después de mostrarlo
     fun mensajeMostrado() {
         _mensaje.value = null
     }
 
+    // Registra la referencia del borrador y avisa si se guardó
     fun guardar(idPaciente: Int, mantenerConAlerta: Boolean, alExito: () -> Unit) {
         if (_guardando.value) return
         viewModelScope.launch {
@@ -114,6 +121,7 @@ class ReferenciaViewModel @Inject constructor(
         }
     }
 
+    // Arma el paquete FHIR de la referencia para verlo en pantalla
     fun verPaquete(idReferencia: Int) {
         viewModelScope.launch {
             try {
@@ -130,10 +138,12 @@ class ReferenciaViewModel @Inject constructor(
         }
     }
 
+    // Cierra la vista del paquete FHIR
     fun cerrarPaquete() {
         _paquete.value = null
     }
 
+    // Envía la referencia al servidor del hospital y guarda el resultado
     fun enviar(idReferencia: Int) {
         if (_enviando.value != null) return
         viewModelScope.launch {
@@ -159,10 +169,12 @@ class ReferenciaViewModel @Inject constructor(
         }
     }
 
+    // Cierra el aviso con el resultado del envío
     fun cerrarResultadoEnvio() {
         _resultadoEnvio.value = null
     }
 
+    // Guarda la dirección del servidor del hospital
     fun guardarDireccion(idHospital: Int, direccion: String) {
         viewModelScope.launch {
             try {
@@ -176,6 +188,7 @@ class ReferenciaViewModel @Inject constructor(
         }
     }
 
+    // Prueba la conexión con el servidor del hospital
     fun probarConexion(direccion: String) {
         if (_probando.value) return
         viewModelScope.launch {
@@ -195,6 +208,7 @@ class ReferenciaViewModel @Inject constructor(
         }
     }
 
+    // Borra el estado de la prueba de conexión
     fun limpiarEstadoServidor() {
         _estadoServidor.value = null
     }

@@ -8,12 +8,15 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AutorizacionDao {
 
+    // Inserta una autorización
     @Insert
     suspend fun insertar(autorizacion: AutorizacionEntity): Long
 
+    // Lista las autorizaciones de un paciente, la más reciente primero
     @Query("SELECT * FROM autorizacion WHERE id_paciente = :idPaciente ORDER BY id_autorizacion DESC")
     fun listarPorPaciente(idPaciente: Int): Flow<List<AutorizacionEntity>>
 
+    // Busca una autorización por su id
     @Query("SELECT * FROM autorizacion WHERE id_autorizacion = :id")
     suspend fun buscarPorId(id: Int): AutorizacionEntity?
 

@@ -17,11 +17,13 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object RedModule {
 
+    // Crea el cliente HTTP (HTTP solo se permite en debug)
     @Provides
     @Singleton
     fun provideHttpClient(): HttpClient =
         HttpClienteFormat.crear(CIO.create(), permitirHttp = BuildConfig.DEBUG)
 
+    // Crea el cliente de la API del servidor
     @Provides
     @Singleton
     fun provideServidorApi(client: HttpClient, almacen: AlmacenToken): ServidorApi =

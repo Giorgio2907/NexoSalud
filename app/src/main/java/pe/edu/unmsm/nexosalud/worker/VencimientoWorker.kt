@@ -25,9 +25,11 @@ class VencimientoWorker(
     @EntryPoint
     @InstallIn(SingletonComponent::class)
     interface Dependencias {
+        // Entrega el caso de uso que vence las autorizaciones
         fun vencimientoAutomatico(): VencimientoAutomatico
     }
 
+    // Trabajo en segundo plano: vence las autorizaciones caducadas
     override suspend fun doWork(): Result {
         // El valor que se pasó con setInputData al programar el trabajo
         val origen = inputData.getString(SegundoPlano.CLAVE_ORIGEN) ?: SegundoPlano.ORIGEN_PERIODICO

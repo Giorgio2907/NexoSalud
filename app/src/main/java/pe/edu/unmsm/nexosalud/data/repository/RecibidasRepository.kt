@@ -21,6 +21,7 @@ class RecibidasRepository @Inject constructor(
     private val auth: AuthRepository
 ) {
 
+    // Lista las referencias recibidas desde el servidor
     suspend fun listar(): Resultado<List<ReferenciaResponse>> =
         api.listarReferencias(direccionDelServidor())
 
@@ -54,6 +55,7 @@ class RecibidasRepository @Inject constructor(
         )
     }
 
+    // Devuelve la dirección del servidor del hospital de la sesión
     private suspend fun direccionDelServidor(): String {
         val sesion = auth.sesion.value
             ?: throw IllegalArgumentException("Inicie sesión para continuar")

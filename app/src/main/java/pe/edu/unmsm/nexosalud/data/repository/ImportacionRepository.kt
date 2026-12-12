@@ -28,6 +28,7 @@ class ImportacionRepository @Inject constructor(
     private val auth: AuthRepository,
     private val auditoria: AuditoriaRepository
 ) {
+    // Importa el archivo CSV elegido por el usuario (solo CMI)
     suspend fun importar(uri: Uri): ResumenImportacion {
         sesionCmi()
         return importarTexto(lector.leer(uri))
@@ -68,6 +69,7 @@ class ImportacionRepository @Inject constructor(
         return ResumenImportacion(leidas, cargadas, rechazadas.sortedBy { it.linea })
     }
 
+    // Carga una fila del CSV: crea el paciente y su resumen
     private suspend fun cargar(fila: FilaValidacion) {
         // El CIE-10 se revisa antes de crear al paciente: una fila rechazada no deja pacientes sueltos
         require(fila.cie10.isNotEmpty()) { "El diagnóstico CIE-10 es obligatorio" }
@@ -86,6 +88,7 @@ class ImportacionRepository @Inject constructor(
         resumenRepository.registrar(idPaciente, fila.cie10, otros)
     }
 
+    // Devuelve la sesión actual si es del CMI; si no, lanza un error
     private fun sesionCmi() =
         (auth.sesion.value ?: throw IllegalArgumentException("Inicie sesión para continuar")).also {
             require(it.esCmi) { "Solo el personal del CMI carga datos de validación" }

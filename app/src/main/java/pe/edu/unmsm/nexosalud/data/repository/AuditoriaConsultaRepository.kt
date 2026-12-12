@@ -35,6 +35,7 @@ class AuditoriaConsultaRepository @Inject constructor(
     private val establecimientoDao: EstablecimientoDao,
     private val auth: AuthRepository
 ) {
+    // Consulta la auditoría local o del servidor según el rol
     suspend fun consultar(filtro: FiltroAuditoria): Resultado<List<AuditoriaVista>> {
         val sesion = auth.sesion.value
             ?: throw IllegalArgumentException("Inicie sesión para continuar")

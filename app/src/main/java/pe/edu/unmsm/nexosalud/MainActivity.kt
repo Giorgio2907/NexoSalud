@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private val importacionViewModel: ImportacionViewModel by viewModels()
     private val segundoPlanoViewModel: SegundoPlanoViewModel by viewModels()
 
+    // Crea la pantalla principal y carga los datos iniciales
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

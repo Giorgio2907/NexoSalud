@@ -18,6 +18,7 @@ object Pertinencia {
             .firstOrNull()
     }
 
+    // Texto de la alerta de pertinencia de un diagnóstico
     fun mensaje(diagnostico: DiagnosticoCie10Entity): String =
         "Alerta de pertinencia: ${diagnostico.codigo} figura en la lista de diagnósticos " +
                 "no pertinentes de la DIRIS Lima Norte"

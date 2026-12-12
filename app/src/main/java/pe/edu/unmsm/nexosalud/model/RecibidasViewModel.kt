@@ -41,6 +41,7 @@ class RecibidasViewModel @Inject constructor(
     private var trabajoLista: Job? = null
     private var trabajoDetalle: Job? = null
 
+    // Descarga del servidor la lista de referencias recibidas
     fun cargar() {
         trabajoLista?.cancel()   // si ya había una consulta en curso, se descarta
         trabajoLista = viewModelScope.launch {
@@ -49,6 +50,7 @@ class RecibidasViewModel @Inject constructor(
         }
     }
 
+    // Descarga el detalle de una referencia recibida
     fun abrir(id: Int) {
         trabajoDetalle?.cancel()
         trabajoDetalle = viewModelScope.launch {
@@ -57,10 +59,12 @@ class RecibidasViewModel @Inject constructor(
         }
     }
 
+    // Actualiza el texto de las indicaciones de la contrarreferencia
     fun cambiarIndicaciones(valor: String) {
         _contra.value = _contra.value.copy(texto = valor.take(1000), error = null, exito = null)
     }
 
+    // Envía la contrarreferencia de una referencia al servidor
     fun enviarContrarreferencia(idServidor: Int) {
         if (_contra.value.enviando) return
         viewModelScope.launch {
@@ -98,6 +102,7 @@ class RecibidasViewModel @Inject constructor(
         _detalle.value = Carga.Cargando
     }
 
+    // Ejecuta una llamada al servidor y la convierte en estado de carga
     private suspend fun <T> ejecutar(bloque: suspend () -> Resultado<T>): Carga<T> =
         try {
             when (val r = bloque()) {

@@ -27,6 +27,7 @@ import pe.edu.unmsm.nexosalud.model.ReferenciaViewModel
 import pe.edu.unmsm.nexosalud.ui.components.AvisoUi
 import pe.edu.unmsm.nexosalud.ui.components.TipoAviso
 
+// Tarjeta para configurar y probar la dirección del servidor
 @Composable
 fun TarjetaServidor(viewModel: ReferenciaViewModel) {
     val esquema = MaterialTheme.colorScheme

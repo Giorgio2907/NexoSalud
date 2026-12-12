@@ -29,6 +29,7 @@ class LimitadorIntentos(
         return restante
     }
 
+    // Suma un intento fallido de login y bloquea si se pasa del límite
     @Synchronized
     fun registrarFallo(clave: String) {
         val ahora = reloj()
@@ -41,6 +42,7 @@ class LimitadorIntentos(
         }
     }
 
+    // Borra los intentos fallidos después de un login correcto
     @Synchronized
     fun registrarExito(clave: String) {
         estados.remove(clave)

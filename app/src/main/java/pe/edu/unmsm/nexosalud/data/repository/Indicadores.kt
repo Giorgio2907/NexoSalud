@@ -31,6 +31,7 @@ object Indicadores {
     // D1: completa = tiene al menos un medicamento, una alergia y un resultado
     fun esCompleta(tipos: Set<String>): Boolean = tipos.containsAll(TIPOS_COMPLETOS)
 
+    // Calcula los indicadores del panel a partir de las referencias
     fun calcular(
         referencias: List<ReferenciaMedida>,
         registradas: Int,

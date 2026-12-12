@@ -32,6 +32,7 @@ import pe.edu.unmsm.nexosalud.model.DiagnosticoViewModel
 import pe.edu.unmsm.nexosalud.ui.components.EstadoVacio
 import pe.edu.unmsm.nexosalud.ui.components.Etiqueta
 
+// Pantalla con el catálogo CIE-10 y su buscador
 @Composable
 fun CatalogoScreen(viewModel: DiagnosticoViewModel) {
     val diagnosticos by viewModel.diagnosticos.collectAsState()

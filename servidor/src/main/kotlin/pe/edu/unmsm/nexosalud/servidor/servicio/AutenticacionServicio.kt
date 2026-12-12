@@ -19,6 +19,7 @@ class AutenticacionServicio(
     private val tokens: ServicioToken,
     private val limitador: LimitadorIntentos
 ) {
+    // Valida usuario y clave, aplica el límite de intentos y emite el token
     suspend fun iniciarSesion(usuario: String, clave: String): ResultadoLogin {
         val nombre = usuario.trim().lowercase()
         // Entradas desmedidas se rechazan sin gastar el costoso cálculo del hash

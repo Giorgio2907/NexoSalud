@@ -55,5 +55,6 @@ class SegundoPlanoViewModel @Inject constructor(
     // "Cancelar Worker" de la clase
     fun detener() = SegundoPlano.detener(context)
 
+    // Lanza ahora una revisión de vencimientos
     fun revisarAhora() = SegundoPlano.revisarAhora(context)
 }

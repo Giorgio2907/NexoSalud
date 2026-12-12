@@ -25,6 +25,7 @@ data class MedicionManual(
     companion object {
         // Lo que se escribe en el diálogo del panel. Vacío es "sin dato"; acepta coma decimal.
         fun leer(examenes: String, pasos: String, tiempo: String): MedicionManual {
+            // Convierte un texto en número decimal; si no es número, lanza un error
             fun decimal(texto: String, nombre: String): Double? {
                 val limpio = texto.trim().replace(',', '.')
                 if (limpio.isEmpty()) return null
@@ -52,9 +53,11 @@ class PanelRepository @Inject constructor(
     private val medicionDao: MedicionProcesoDao,
     private val auth: AuthRepository
 ) {
+    // Devuelve la última medición de línea base del CMI
     fun lineaBase(idCmi: Int): Flow<MedicionProcesoEntity?> =
         medicionDao.ultima(EscenarioMedicion.LINEA_BASE, idCmi)
 
+    // Devuelve el último corte del piloto del CMI
     fun ultimoCorte(idCmi: Int): Flow<MedicionProcesoEntity?> =
         medicionDao.ultima(EscenarioMedicion.PILOTO, idCmi)
 
@@ -125,6 +128,7 @@ class PanelRepository @Inject constructor(
         )
     }
 
+    // Devuelve la sesión actual si es del CMI; si no, lanza un error
     private fun sesionCmi(): Sesion {
         val sesion = auth.sesion.value
             ?: throw IllegalArgumentException("Inicie sesión para continuar")

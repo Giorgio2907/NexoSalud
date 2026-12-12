@@ -98,6 +98,7 @@ fun TarjetaIndicador(indicador: IndicadorPanel, modifier: Modifier = Modifier) {
     }
 }
 
+// Barra horizontal con el valor de un indicador
 @Composable
 private fun Barra(titulo: String, valor: Double?, unidad: String, maximo: Double, color: Color) {
     val esquema = MaterialTheme.colorScheme
@@ -137,6 +138,7 @@ private fun Barra(titulo: String, valor: Double?, unidad: String, maximo: Double
     }
 }
 
+// Etiqueta que dice si el indicador mejoró o empeoró
 @Composable
 private fun EtiquetaTendencia(tendencia: Tendencia) {
     val esquema = MaterialTheme.colorScheme

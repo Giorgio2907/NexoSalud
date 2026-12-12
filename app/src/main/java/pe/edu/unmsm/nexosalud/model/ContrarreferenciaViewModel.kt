@@ -60,6 +60,7 @@ class ContrarreferenciaViewModel @Inject constructor(
         }
     }
 
+    // Confirma la recepción de la contrarreferencia de una referencia
     fun confirmar(idReferencia: Int) {
         if (_ocupado.value) return
         viewModelScope.launch {
@@ -82,6 +83,7 @@ class ContrarreferenciaViewModel @Inject constructor(
         }
     }
 
+    // Borra el mensaje después de mostrarlo
     fun mensajeMostrado() {
         _mensaje.value = null
     }

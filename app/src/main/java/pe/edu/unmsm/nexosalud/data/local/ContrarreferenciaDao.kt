@@ -9,12 +9,15 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ContrarreferenciaDao {
 
+    // Inserta una contrarreferencia
     @Insert
     suspend fun insertar(contrarreferencia: ContrarreferenciaEntity): Long
 
+    // Busca la contrarreferencia de una referencia
     @Query("SELECT * FROM contrarreferencia WHERE id_referencia = :idReferencia")
     suspend fun buscarPorReferencia(idReferencia: Int): ContrarreferenciaEntity?
 
+    // Lista las contrarreferencias, la más reciente primero
     @Query("SELECT * FROM contrarreferencia ORDER BY id_contrarreferencia DESC")
     fun listar(): Flow<List<ContrarreferenciaEntity>>
 
