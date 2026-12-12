@@ -90,7 +90,8 @@ fun TarjetaServidor(viewModel: ReferenciaViewModel) {
             }
 
             Text(
-                "Emulador: http://10.0.2.2:8080. Teléfono: la IP de la laptop, " +
+                "Emulador: http://127.0.0.1:8080 con el túnel adb reverse tcp:8080 tcp:8080 " +
+                    "(sin el túnel, http://10.0.2.2:8080). Teléfono: la IP de la laptop, " +
                     "por ejemplo http://192.168.1.10:8080",
                 style = MaterialTheme.typography.bodySmall,
                 color = esquema.onSurfaceVariant

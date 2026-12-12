@@ -1,5 +1,6 @@
 package pe.edu.unmsm.nexosalud.data.repository
 
+import pe.edu.unmsm.nexosalud.data.local.AccionAuditoria
 import kotlinx.coroutines.flow.first
 import pe.edu.unmsm.nexosalud.data.local.EstablecimientoDao
 import pe.edu.unmsm.nexosalud.data.local.RegistroAuditoriaDao
@@ -48,7 +49,9 @@ class AuditoriaConsultaRepository @Inject constructor(
                     AuditoriaVista(
                         clave = "local-${it.id}",
                         fechaHora = it.fechaHora,
-                        usuario = it.nombreUsuario ?: "(desconocido)",
+                        // Sin usuario: lo hizo la app sola (WorkManager) o el login de un usuario inexistente
+                        usuario = it.nombreUsuario
+                            ?: if (it.accion == AccionAuditoria.VENCIMIENTO_AUTOMATICO) "Sistema" else "(desconocido)",
                         paciente = it.codigoPaciente,
                         accion = it.accion,
                         resultado = it.resultado,

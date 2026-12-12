@@ -33,7 +33,8 @@ object DatosIniciales {
         EstablecimientoEntity(
             nombre = "Hospital Nacional Sergio E. Bernales",
             tipo = "HOSPITAL",
-            urlApi = "http://10.0.2.2:8080"
+            // Emulador con el túnel "adb reverse tcp:8080 tcp:8080": 127.0.0.1 del emulador es la laptop
+            urlApi = "http://127.0.0.1:8080"
         )
     )
 

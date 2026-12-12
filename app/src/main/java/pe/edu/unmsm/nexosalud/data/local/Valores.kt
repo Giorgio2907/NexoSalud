@@ -71,6 +71,8 @@ object AccionAuditoria {
     const val CONFIRMACION_CONTRARREFERENCIA = "CONFIRMACION_CONTRARREFERENCIA"
     // RF17: carga del CSV de validación anonimizado
     const val CARGA_VALIDACION = "CARGA_VALIDACION"
+    // RF09: lo registra VencimientoWorker (WorkManager), sin usuario porque lo hace la app sola
+    const val VENCIMIENTO_AUTOMATICO = "VENCIMIENTO_AUTOMATICO"
     // Solo los registra el servidor
     const val ACCESO_NO_PERMITIDO = "ACCESO_NO_PERMITIDO"
 }
@@ -89,6 +91,7 @@ fun nombreAccionAuditoria(accion: String): String = when (accion) {
     AccionAuditoria.REVOCACION_AUTORIZACION -> "Revocación de autorización"
     AccionAuditoria.CONFIRMACION_CONTRARREFERENCIA -> "Confirmación de contrarreferencia"
     AccionAuditoria.CARGA_VALIDACION -> "Carga de datos de validación"
+    AccionAuditoria.VENCIMIENTO_AUTOMATICO -> "Vencimiento automático"
     AccionAuditoria.ACCESO_NO_PERMITIDO -> "Acceso fuera de su perfil"
     else -> accion
 }

@@ -59,6 +59,7 @@ import pe.edu.unmsm.nexosalud.model.ContrarreferenciaViewModel
 import pe.edu.unmsm.nexosalud.ui.screens.auditoria.AuditoriaScreen
 import pe.edu.unmsm.nexosalud.model.PanelViewModel
 import pe.edu.unmsm.nexosalud.model.ImportacionViewModel
+import pe.edu.unmsm.nexosalud.model.SegundoPlanoViewModel
 import pe.edu.unmsm.nexosalud.ui.screens.panel.PanelScreen
 import androidx.compose.material.icons.filled.BarChart
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,6 +76,7 @@ fun AppNavigation(
     contrarreferenciaViewModel: ContrarreferenciaViewModel,
     panelViewModel: PanelViewModel,
     importacionViewModel: ImportacionViewModel,
+    segundoPlanoViewModel: SegundoPlanoViewModel,
     estadoServidor: EstadoSesionServidor,
     onCerrarSesion: () -> Unit
 ) {
@@ -153,6 +155,7 @@ fun AppNavigation(
                     estadoServidor = estadoServidor,
                     referenciaViewModel = referenciaViewModel,
                     importacionViewModel = importacionViewModel,
+                    segundoPlanoViewModel = segundoPlanoViewModel,
                     onAbrirCatalogo = { navController.navigate(Routes.Catalogo.ruta) },
                     onCerrarSesion = onCerrarSesion
                 )

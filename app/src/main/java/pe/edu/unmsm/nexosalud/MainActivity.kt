@@ -27,6 +27,7 @@ import pe.edu.unmsm.nexosalud.model.AuditoriaViewModel
 import pe.edu.unmsm.nexosalud.model.ContrarreferenciaViewModel
 import pe.edu.unmsm.nexosalud.model.PanelViewModel
 import pe.edu.unmsm.nexosalud.model.ImportacionViewModel
+import pe.edu.unmsm.nexosalud.model.SegundoPlanoViewModel
 import pe.edu.unmsm.nexosalud.data.repository.EstadoSesionServidor
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private val contrarreferenciaViewModel: ContrarreferenciaViewModel by viewModels()
     private val panelViewModel: PanelViewModel by viewModels()
     private val importacionViewModel: ImportacionViewModel by viewModels()
+    private val segundoPlanoViewModel: SegundoPlanoViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +85,7 @@ class MainActivity : ComponentActivity() {
                         contrarreferenciaViewModel = contrarreferenciaViewModel,
                         panelViewModel = panelViewModel,
                         importacionViewModel = importacionViewModel,
+                        segundoPlanoViewModel = segundoPlanoViewModel,
                         estadoServidor = estadoServidor,
                         onCerrarSesion = {
                             pacienteViewModel.mensajeMostrado()

@@ -21,7 +21,7 @@ object LectorCsvValidacion {
     private val PROHIBIDAS = setOf("nombre", "nombres", "apellidos", "dni", "telefono", "direccion")
     private val REGLA_CODIGO = Regex("^[A-Z0-9-]{4,20}$")
     private val POSIBLE_DNI = Regex("\\b\\d{8}\\b")
-    private const val BOM = "﻿"
+    private const val BOM = "\uFEFF"
 
     fun leer(texto: String): LecturaCsv {
         // El BOM lo agrega Excel al guardar como "CSV UTF-8"

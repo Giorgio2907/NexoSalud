@@ -16,7 +16,7 @@ análisis SAST/DAST, que no se realizaron.
 | **M6 Privacidad** | Solo código anonimizado; el servidor rechaza nombre, nacimiento, teléfono y dirección.<br>Consentimiento explícito en la autorización.<br>Vigencia limitada.<br>Inventario de datos (`INVENTARIO_DATOS.md`).<br>Auditoría de cada acceso permitido o denegado en la app y en el servidor (RF11, `AuditoriaApiTest`, `AuditoriaTest`) | Sin política de privacidad en la app.<br>Sin eliminación ni exportación de datos.<br>Retención sin definir, también la de la auditoría | Parcial | Sí |
 | **M7 Protección binaria** | R8 sobre todo el APK de release (`optimization { enable = true }`, sin `packageScope`): el código propio queda ofuscado (`mapping.txt`).<br>Reglas en `src/main/keepRules/rules.keep`.<br>Release firmada con clave de prueba e instalada en el emulador: abre, inicia sesión, carga el CSV y muestra el panel.<br>Sin API keys reales en el código | La clave de demostración sigue visible como texto al decompilar (decisión del grupo: se declara, no se quita antes de la exposición).<br>Sin MobSF ni detección de root o de manipulación | Aceptada con reservas | Sí, para producción, por la clave de demostración |
 | **M8 Configuración** | `allowBackup=false`.<br>HTTP solo en debug.<br>Servidor sin Swagger ni endpoints de prueba.<br>Solo `/` y `/salud` son públicos.<br>Secretos desde variables de entorno.<br>Errores sin trazas | No hay un perfil de producción separado.<br>Revisar los logs de la app | Aceptada con reservas | No |
-| **M9 Almacenamiento** | Token y clave fuera del almacenamiento.<br>Backup desactivado.<br>Base en la carpeta privada de la app | **Room y la base del servidor sin cifrar, con datos clínicos** (diagnósticos y alergias) | **Rechazada** | **Sí** |
+| **M9 Almacenamiento** | Token y clave fuera del almacenamiento.<br>Backup desactivado, y además `data_extraction_rules.xml` excluye todo de la copia en la nube y de la transferencia a otro teléfono (Android 12 o más).<br>Base en la carpeta privada de la app | **Room y la base del servidor sin cifrar, con datos clínicos** (diagnósticos y alergias) | **Rechazada** | **Sí** |
 | **M10 Criptografía** | PBKDF2-HMAC-SHA256 con sal.<br>HMAC-SHA256 para JWT, SHA-256 para identificadores.<br>`SecureRandom`.<br>Comparación de tiempo constante.<br>MD5 eliminado | La app usa 120 000 iteraciones y el servidor 600 000 | Aceptada | No |
 
 ## Matriz de roles (M3)
@@ -64,6 +64,8 @@ piloto académico con datos ficticios, con estas limitaciones declaradas.
    cerraba al abrir (`IllegalAccessError`). Se aplica R8 a todo el APK (M7).
 8. La carga CSV rechaza el archivo entero si trae columnas con datos personales, y lo
    registra en la auditoría como DENEGADO (M6, RF17).
+9. En Android 12 o más, `allowBackup="false"` no impide pasar los datos a un teléfono nuevo, y
+   las reglas de extracción eran las de la plantilla: ahora excluyen todo (M9).
 
 ## Plan
 

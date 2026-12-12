@@ -13,6 +13,8 @@ servidor Ktor.
 | `contrato/` | `paquete-ejemplo.json` y `solicitud-ejemplo.json`: los genera la app y los valida el servidor |
 | `datos/` | `validacion-ejemplo.csv`: datos **simulados** para probar la carga de validación (RF17) |
 | `docs/` | Matriz OWASP, inventarios de datos y dependencias, despliegue en la nube |
+| `scripts/` | `tunel-adb.ps1` (túnel del emulador) y `evidencias-seguridad.ps1` (pruebas de acceso) |
+| `iniciar_servidor.bat` | Abre el túnel y levanta el servidor local |
 
 ## Cómo ejecutarlo
 
@@ -31,19 +33,57 @@ En Inicio del CMI, guardar esa dirección y pulsar **Probar conexión**.
 
 ### En local (compilación debug)
 
-1. **Servidor:** abrir `servidor/` en IntelliJ y ejecutar `.\gradlew.bat run`
-   (o `iniciar_servidor.bat`). Escucha en el puerto 8080 (o en `PORT`, si está definida).
-2. **App:** abrir la raíz en Android Studio y ejecutar el módulo `app`.
-3. En la pestaña Inicio del CMI, configurar la dirección del hospital y pulsar
-   **Probar conexión**:
-   - Emulador: `http://10.0.2.2:8080`. Si no conecta (pasa en algunas versiones del
-     emulador), ejecutar `adb reverse tcp:8080 tcp:8080` y usar `http://127.0.0.1:8080`.
-     El `adb reverse` se repite cada vez que se reinicia el emulador.
-   - Teléfono: la IP de la laptop, por ejemplo `http://192.168.1.10:8080`, en la misma red
-     y con Java permitido en el firewall de Windows.
+1. **Emulador:** abrirlo primero (Device Manager de Android Studio).
+2. **Servidor:** doble clic en `iniciar_servidor.bat`. Abre el túnel `adb reverse` y levanta
+   el servidor en el puerto 8080 (o en `PORT`, si está definida). También se puede abrir
+   `servidor/` en IntelliJ y ejecutar `.\gradlew.bat run`, pero entonces el túnel se abre a
+   mano (paso 4).
+3. **App:** abrir la raíz en Android Studio y ejecutar el módulo `app`.
+4. En la pestaña Inicio del CMI, la dirección del hospital ya viene como
+   `http://127.0.0.1:8080`: pulsar **Probar conexión**.
+
+#### El túnel `adb reverse` (emulador)
+
+El emulador vive en una red propia, detrás de un router emulado que hace NAT: desde ahí,
+`127.0.0.1` es el propio emulador y la laptop solo se alcanza por la IP especial `10.0.2.2`.
+En desarrollo, `adb reverse` une los dos puertos directamente: el 8080 del emulador pasa a
+ser el 8080 de la laptop, y la app usa `http://127.0.0.1:8080` como si el servidor estuviera
+en el teléfono.
+
+```powershell
+.\scripts\tunel-adb.ps1            # adb reverse tcp:8080 tcp:8080
+.\scripts\tunel-adb.ps1 -quitar    # adb reverse --remove tcp:8080
+```
+
+El script busca `adb` en el PATH o en `%LOCALAPPDATA%\Android\Sdk\platform-tools`. El túnel
+dura mientras el emulador esté encendido: si se reinicia, se vuelve a abrir. Sin túnel, la
+dirección es `http://10.0.2.2:8080`.
+
+- Teléfono por Wi-Fi: la IP de la laptop, por ejemplo `http://192.168.1.10:8080`, en la misma
+  red y con Java permitido en el firewall de Windows. Por cable USB también sirve el túnel.
 
 El hospital usa la misma dirección guardada para su establecimiento. Solo la compilación
 debug acepta `http://`.
+
+### Vencimiento en segundo plano (WorkManager, RF09)
+
+Aplica la clase de la semana 15 (aplicaciones de segundo plano). Al abrir la app,
+`NexoSaludApp` programa `VencimientoWorker` con `enqueueUniquePeriodicWork` cada 15 minutos
+(el mínimo de WorkManager; Android puede demorarlo según la batería). Aun con la app cerrada,
+las autorizaciones VIGENTES que pasaron su fecha de fin quedan VENCIDAS, y si venció alguna
+se registra en la auditoría como **Vencimiento automático**, con usuario "Sistema".
+
+| Pieza | Qué hace |
+|---|---|
+| `worker/VencimientoWorker.kt` | `CoroutineWorker`: `doWork` es `suspend` y llama a Room sin `runBlocking`. Las dependencias las pide a Hilt con un `@EntryPoint` (la misma base que el resto de la app) |
+| `worker/SegundoPlano.kt` | Programa (`PeriodicWorkRequestBuilder`), ejecuta una vez (`OneTimeWorkRequestBuilder`) y cancela (`cancelUniqueWork`). Pasa el origen con `setInputData` y el worker devuelve cuántas venció en su `outputData` |
+| `data/repository/VencimientoAutomatico.kt` | La lógica, aparte para probarla sin Android (`VencimientoAutomaticoTest`) |
+| Tarjeta **Vencimiento en segundo plano** (Inicio del CMI) | Estado y próxima revisión (`getWorkInfosForUniqueWorkFlow`), **Revisar ahora**, **Detener** y **Activar** |
+
+El worker no usa el token del servidor (vive solo en memoria, M1): no avisa revocaciones ni
+descarga contrarreferencias en segundo plano. **Detener** dura hasta que se vuelve a abrir la
+app, porque RF09 exige el vencimiento automático. Para verlo en el emulador:
+`adb shell dumpsys jobscheduler | findstr VencimientoWorker`.
 
 ### Datos de validación (RF17)
 
@@ -75,10 +115,10 @@ Son solo para desarrollo.
 
 | Proyecto | Cantidad |
 |---|---|
-| App, locales | 230 |
+| App, locales | 233 |
 | App, instrumentadas | 34 |
 | Servidor | 103 |
-| **Total** | **367** |
+| **Total** | **370** |
 
 Orden de ejecución: primero las locales de la app (generan `contrato/*.json`), luego
 las del servidor (`cd servidor` y `.\gradlew.bat test`). Las instrumentadas necesitan el emulador
@@ -122,7 +162,7 @@ Nunca suba un secreto real al repositorio.
 | RF06 | Enviar la referencia con el resumen FHIR | `PaqueteFhir`, `KtorServidorApi`, servidor Ktor (subconjunto FHIR) |
 | RF07 | El hospital consulta el resumen sin volver a registrarlo | `RecibidasRepository`, `LectorPaqueteFhir`, pantallas de Recibidas |
 | RF08 | Registrar la autorización (hospital y duración) | `AutorizacionRepository.registrar`, `NuevaAutorizacionScreen`, consentimiento explícito |
-| RF09 | Consultar, revocar y vencer automáticamente | `revocar`, `vencerCaducadas` (al abrir la app y el detalle), aviso al servidor y reintento |
+| RF09 | Consultar, revocar y vencer automáticamente | `revocar`; `vencerCaducadas` al abrir la app y el detalle, y cada 15 minutos en segundo plano con WorkManager (`VencimientoWorker`); aviso al servidor y reintento |
 | RF10 | Validar la autorización antes de enviar o mostrar | App: `ReferenciaRepository.enviar`. Servidor: 403 al recibir y al consultar, sin entregar el paquete |
 | RF11 | Registrar cada acceso: quién, cuándo, paciente y resultado | App: `AuditoriaRepository` (login, envío, pertinencia, autorización, revocación, confirmación). Servidor: `AuditoriaRepositorio` (login, envío, lectura del resumen, revocación, contrarreferencia y accesos fuera del perfil) |
 | RF12 | Consultar y filtrar la auditoría | Pestaña Auditoría con filtros por día, usuario, paciente y resultado. El CMI ve su registro local; el hospital, `GET /api/auditoria` |
@@ -164,7 +204,8 @@ Nunca suba un secreto real al repositorio.
 | | LectorPaqueteFhirTest | 5 |
 | | PertinenciaTest | 4 |
 | | AlmacenTokenTest | 3 |
-| | **Subtotal** | **230** |
+| | VencimientoAutomaticoTest | 3 |
+| | **Subtotal** | **233** |
 | App (instrumentada) | AppDatabaseTest (29), MigracionTest (3) y RendimientoTest (2) | **34** |
 | Servidor | ReferenciasApiTest | 23 |
 | | AutenticacionApiTest | 15 |
@@ -181,7 +222,7 @@ Nunca suba un secreto real al repositorio.
 | | TablasSprint4Test | 2 |
 | | FlujoCompletoTest | 1 |
 | | **Subtotal** | **103** |
-| **Total** | | **367** |
+| **Total** | | **370** |
 
 ## Matriz de seguridad (estilo OWASP Mobile Top 10)
 
@@ -195,7 +236,7 @@ Nunca suba un secreto real al repositorio.
 | M6 Privacidad | Código anonimizado, consentimiento explícito y registro de cada acceso permitido o denegado (RF11). La carga CSV rechaza columnas con datos personales | Patient del paquete sin nombre ni DNI; pestaña Auditoría; `AuditoriaApiTest`; `LectorCsvValidacionTest` |
 | M7 Protección binaria | R8 sobre todo el APK de release (código propio ofuscado) | `mapping.txt` del build release; release probada en el emulador |
 | M8 Configuración | `allowBackup="false"`; HTTP solo en debug | `AndroidManifest.xml` |
-| M9 Almacenamiento | Token fuera del almacenamiento; la base no está cifrada | Database Inspector |
+| M9 Almacenamiento | Token fuera del almacenamiento; sin copia en la nube ni transferencia a otro teléfono; la base no está cifrada | Database Inspector; `data_extraction_rules.xml` y `backup_rules.xml` |
 | M10 Criptografía | PBKDF2, SHA-256 y HMAC-SHA256; sin MD5 | `clave_hash` con formato `pbkdf2:...` |
 
 ## Limitaciones conocidas
