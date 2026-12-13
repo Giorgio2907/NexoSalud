@@ -15,6 +15,9 @@ servidor Ktor.
 | `docs/` | Matriz OWASP, inventarios de datos y dependencias, despliegue en la nube |
 | `scripts/` | `tunel-adb.ps1` (túnel del emulador) y `evidencias-seguridad.ps1` (pruebas de acceso) |
 | `iniciar_servidor.bat` | Abre el túnel y levanta el servidor local |
+| `BACKLOG.md` | Reparto de módulos por integrante, historias del MVP (RF01–RF17) y pendientes futuros |
+
+El reparto de módulos acordado por el equipo, los criterios de entrega del MVP y las dependencias o pendientes técnicos se detallan en [BACKLOG.md](BACKLOG.md).
 
 ## Cómo ejecutarlo
 
