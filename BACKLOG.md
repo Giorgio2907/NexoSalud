@@ -1,7 +1,5 @@
 # Product Backlog y reparto del equipo — NEXO SALUD
 
-- **Tablero en Jira:** *(agregar el enlace real del tablero antes de entregar)*
-- **Evidencia visual:** *(subir la captura del tablero como `docs/tablero-jira.png` y enlazarla aquí)*
 - **Repositorio:** https://github.com/Giorgio2907/NexoSalud · tags `sprint-1` a `sprint-5`
 
 ## 1. Reparto de módulos y responsables
