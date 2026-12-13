@@ -185,7 +185,8 @@ class ReferenciaRepositorio {
 
     // Fecha y hora actual en formato ISO
     private fun ahoraIso(): String =
-        LocalDateTime.now().withNano(0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        // Hora de Lima, como la auditoría: en la nube el sistema corre en UTC
+        ReglasAutorizacion.ahora().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
     private companion object {
         const val ESTADO_RECIBIDA = "RECIBIDA"

@@ -23,9 +23,9 @@ servidor Ktor.
 La release solo acepta direcciones `https://`. El servidor está desplegado en Render
 (ver `docs/DESPLIEGUE_NUBE.md`):
 
-- URL: `https://<servicio>.onrender.com` *(completar con la URL del grupo al desplegar)*.
+- URL: `https://nexosalud.onrender.com` (desplegado el 12/12/2026).
 - **El plan gratuito se duerme** tras unos minutos sin uso: la primera petición puede tardar
-  cerca de un minuto. Antes de una demostración, abrir `https://<servicio>.onrender.com/salud`
+  cerca de un minuto. Antes de una demostración, abrir `https://nexosalud.onrender.com/salud`
   en el navegador y esperar la respuesta.
 - La base del servidor en la nube es efímera: se borra en cada despliegue o reinicio.
 
@@ -132,8 +132,28 @@ En desarrollo: detener el servidor, borrar `servidor/data/nexo_servidor.db` y re
 
 Ver `docs/MATRIZ_OWASP.md`. Con el servidor encendido, `scripts/evidencias-seguridad.ps1`
 ejecuta las pruebas de acceso. Contra la nube:
-`.\scripts\evidencias-seguridad.ps1 -base "https://<servicio>.onrender.com" -claveDemo "<clave>"`.
-Las capturas van en `evidencias/`.
+`.\scripts\evidencias-seguridad.ps1 -base "https://nexosalud.onrender.com" -claveDemo "Nexo2026!"`.
+
+Capturas en `evidencias/`:
+
+| Archivo | Qué muestra |
+|---|---|
+| `m1-m3-m4-script-seguridad.png` | Script de seguridad contra el servidor local (Sprint 3) |
+| `m1-clave-hash-pbkdf2.png` | Claves guardadas como `pbkdf2:...` en la tabla `usuario` |
+| `m1-sin-shared-prefs.png` | La app no guarda el token en el teléfono |
+| `s5-https-candado.png` | `/salud` en Render por HTTPS con certificado válido (M5, RNF24) |
+| `s5-script-seguridad-nube.png` | El mismo script contra la nube: todos los códigos esperados |
+| `s5-app-conectada-https.png` | La app con sesión iniciada contra `https://nexosalud.onrender.com` |
+| `s5-carga-csv.png` | Carga del CSV de validación: 8 filas cargadas y 3 rechazadas (RF17) |
+| `s5-contrarreferencia-recibida.png` | El CMI recibe las indicaciones del hospital (RF13) |
+| `s5-recepcion-confirmada.png` | El CMI confirma y la referencia queda cerrada (RF14) |
+| `s5-panel.png` | Panel comparativo de línea base y piloto (RF15) |
+| `s5-segundo-plano.png` | Vencimiento de autorizaciones con WorkManager (RF09) |
+| `s5-auditoria-servidor.png` | Auditoría del servidor vista por el hospital (RF11, RF12) |
+
+La captura de la contrarreferencia se tomó antes de corregir la hora del servidor: su
+"Enviada" sale con la hora UTC de Render (5 horas más). Corregido después: el servidor
+usa la hora de Lima en todas sus fechas.
 
 ## Seguridad del servidor
 

@@ -78,6 +78,7 @@ object AccionAuditoria {
     const val VENCIMIENTO_AUTOMATICO = "VENCIMIENTO_AUTOMATICO"
     // Solo los registra el servidor
     const val ACCESO_NO_PERMITIDO = "ACCESO_NO_PERMITIDO"
+    const val REGISTRO_CONTRARREFERENCIA = "REGISTRO_CONTRARREFERENCIA"
 }
 
 object ResultadoAuditoria {
@@ -97,6 +98,7 @@ fun nombreAccionAuditoria(accion: String): String = when (accion) {
     AccionAuditoria.CARGA_VALIDACION -> "Carga de datos de validación"
     AccionAuditoria.VENCIMIENTO_AUTOMATICO -> "Vencimiento automático"
     AccionAuditoria.ACCESO_NO_PERMITIDO -> "Acceso fuera de su perfil"
+    AccionAuditoria.REGISTRO_CONTRARREFERENCIA -> "Registro de contrarreferencia"
     else -> accion
 }
 

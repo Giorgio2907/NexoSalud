@@ -21,14 +21,18 @@ El JAR que genera `buildFatJar` se llama `servidor-all.jar` (comprobado en local
 3. **Environment** (nunca en el repositorio):
    - `NEXO_JWT_SECRET`: una frase larga (32 caracteres o más), distinta de la local.
      En PowerShell: `[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Max 256 }))`
-   - `NEXO_CLAVE_DEMO`: una clave nueva (8 o más caracteres), para no usar `Nexo2026!` en internet.
-4. Desplegar y abrir `https://<servicio>.onrender.com/salud` en el navegador: debe responder
+   - `JAVA_TOOL_OPTIONS`: `-XX:MaxRAMPercentage=75`, para que Java respete los 512 MB del plan gratuito.
+   - **No** se configura `NEXO_CLAVE_DEMO`: la app abre la sesión con el servidor usando la
+     misma clave con la que se ingresa a la app (`Nexo2026!`). Si el servidor tuviera otra, la
+     app no podría conectarse. La clave de demostración queda expuesta en internet: se mitiga con
+     el bloqueo tras 5 intentos y con datos de prueba (M1 de la matriz).
+4. Desplegar y abrir `https://nexosalud.onrender.com/salud` en el navegador: debe responder
    con el candado de HTTPS. Captura para `evidencias/`.
-5. En la app, Inicio del CMI: guardar `https://<servicio>.onrender.com` y **Probar conexión**.
+5. En la app, Inicio del CMI: guardar `https://nexosalud.onrender.com` y **Probar conexión**.
 6. Evidencias de seguridad contra la nube:
 
    ```powershell
-   .\scripts\evidencias-seguridad.ps1 -base "https://<servicio>.onrender.com" -claveDemo "<NEXO_CLAVE_DEMO>"
+   .\scripts\evidencias-seguridad.ps1 -base "https://nexosalud.onrender.com" -claveDemo "Nexo2026!"
    ```
 
 ## La app: solo HTTPS fuera de debug
